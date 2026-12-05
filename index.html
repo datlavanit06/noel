@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Merry Christmas</title>
+<script>
+  // ?g=<id>#<key> = someone opening a gift: read-only view, tiny font downloads
+  (function () {
+    var viewer = /[?&]g=[A-Za-z0-9_-]+/.test(location.search);
+    var add = function (h) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); };
+    if (viewer) { document.documentElement.classList.add('viewer'); add('fonts/f/plus-jakarta-sans.css'); }
+    else add('fonts/fonts.css');
+  })();
+</script>
+<style>
+  :root {
+    --gold:#f3d38a; --red:#b3122a; --cream:#f4ece2;
+    --accent:#b7404e; --accent-hover:#a23442; --ink:#3b2a2a; --muted:#6f5050; --line:#e2d3cf;
+    --font-ui:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+    --r-sm:8px; --r-md:12px; --r-pill:999px;
+    --shadow-md:0 10px 30px rgba(0,0,0,.25); --shadow-lg:0 18px 50px rgba(0,0,0,.45);
+    --focus-ring:0 0 0 3px rgba(217,169,58,.45);
+    --z-panel:10; --z-overlay:20; --z-toast:70; --z-pop:60;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:#030407; color:#fff; font-family:var(--font-ui); }
+  /* fixed interface text uses Plus Jakarta Sans; user-editable text keeps its own font */
+  button, select { font-family:inherit; }
+  .form label { font-family:var(--font-ui); }
+  canvas#bg, canvas#gl { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
+  canvas#scene { position:fixed; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+  canvas#scene.pointer { cursor:pointer; }
+  canvas#scene:active { cursor:grabbing; }
+
+  #title { position:fixed; top:4.5vh; left:50%; transform:translateX(-50%); white-space:nowrap; text-align:center; cursor:pointer; z-index:5;
+    line-height:1.15; transition:opacity .4s;
+    font-family:Georgia,"Times New Roman",serif; font-size:clamp(18px,3.2vw,32px); letter-spacing:.32em;
+    color:#f6efe2; text-shadow:0 0 18px rgba(255,220,160,.35); }
+  #hint { position:fixed; bottom:22px; left:0; right:0; text-align:center; pointer-events:none;
+    font-size:13px; letter-spacing:.08em; color:rgba(255,240,220,.65); transition:opacity .5s; }
+
+  /* Corner controls */
+  #panel { position:fixed; left:14px; bottom:14px; display:flex; flex-direction:column; gap:7px; z-index:10; }
+  #panel button { width:38px; height:38px; border-radius:10px; border:1px solid rgba(255,255,255,.14);
+    background:rgba(20,20,26,.72); color:#f3e6cf; font-size:16px; cursor:pointer; backdrop-filter:blur(6px);
+    display:grid; place-items:center; transition:background .2s, transform .15s; }
+  #panel button:hover { background:rgba(60,50,40,.85); transform:translateX(2px); }
+  #panel .dots { display:flex; justify-content:center; gap:4px; padding:2px 0 4px; }
+  #panel .dots i { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.22); transition:background .3s; }
+  #panel .dots i.on { background:var(--gold); box-shadow:0 0 6px var(--gold); }
+  @media (hover: hover) {   /* tooltips only where a mouse can hover (they stick after a tap on phones) */
+    #panel button[data-tip]:hover::after { content:attr(data-tip); position:absolute; left:46px; white-space:nowrap;
+      background:rgba(0,0,0,.8); padding:5px 9px; border-radius:6px; font-size:12px; color:#fff; pointer-events:none; }
+  }
+  #panel button { position:relative; }
+
+  /* Overlays */
+  .overlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.82); backdrop-filter:blur(4px); animation:fade .3s; }
+  .overlay.show { display:flex; }
+  @keyframes fade { from { opacity:0; } }
+  .x { position:absolute; top:14px; right:16px; width:38px; height:38px; border-radius:50%; border:0;
+    background:rgba(255,255,255,.12); color:#fff; font-size:18px; cursor:pointer; z-index:3; }
+
+  /* Focused photo controls */
+  #focusBar { position:fixed; bottom:22px; left:50%; transform:translate(-50%,20px); display:flex; gap:8px; align-items:center;
+    z-index:15; opacity:0; pointer-events:none; transition:opacity .35s, transform .35s; }
+  #focusBar.show { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
+  #focusBar button { height:36px; min-width:36px; padding:0 12px; border-radius:999px; border:1px solid rgba(243,211,138,.35);
+    background:rgba(20,16,10,.75); color:#f3e6cf; font-size:14px; cursor:pointer; backdrop-filter:blur(6px); white-space:nowrap; }
+  body.focusing #hint { opacity:0; }
+  #focusBar span { white-space:nowrap; font-size:12px; color:rgba(255,240,220,.7); padding:0 6px; }
+
+  /* Letter */
+  #letter { background:radial-gradient(ellipse at center,#7a0e1c 0%,#4a0710 70%,#2a040a 100%); }
+  .lace { position:relative; width:min(90vw,520px); padding:14px;
+    background:radial-gradient(circle at 12px 12px,var(--cream) 10px,transparent 10.5px) 0 0/24px 24px round; filter:drop-shadow(0 18px 40px rgba(0,0,0,.5)); }
+  .lace-in { background:
+      radial-gradient(circle,rgba(255,255,255,.7) 1.3px,transparent 1.6px) 0 0/9px 9px,
+      var(--cream);
+    padding:22px; border-radius:2px; }
+  .paper { background:#fbf7f1; border-radius:3px; padding:34px 28px 30px; text-align:center; color:#3b2a2a;
+    box-shadow:0 2px 0 rgba(0,0,0,.05); min-height:220px; position:relative; overflow:hidden; }
+  .serif { font-family:var(--letterFont, "Noto Serif","Times New Roman",serif); }
+
+  /* Envelope stage */
+  .env { position:relative; width:100%; height:200px; margin-top:6px; perspective:900px; isolation:isolate; }
+  .env .back { position:absolute; inset:0; z-index:-2; background:#e9ddd0; border-radius:4px; }
+  .env .card { position:absolute; left:6%; right:6%; top:12px; bottom:10px; background:#fff; border-radius:3px;
+    transition:transform 1s cubic-bezier(.3,.9,.3,1) .5s; display:grid; z-index:0; place-items:center; color:#a4202f; font-size:28px; }
+  .env .front { position:absolute; inset:0; border-radius:4px; pointer-events:none; z-index:1;
+    background:linear-gradient(160deg,#f1e7dc,#e6d8c9);
+    clip-path:polygon(0 0,50% 58%,100% 0,100% 100%,0 100%); }
+  .env .front::after { content:""; position:absolute; inset:0; background:linear-gradient(to top left,transparent 49.6%,rgba(0,0,0,.06) 50%,transparent 50.6%) right/50% 100% no-repeat, linear-gradient(to top right,transparent 49.6%,rgba(0,0,0,.06) 50%,transparent 50.6%) left/50% 100% no-repeat; }
+  .env .flap { position:absolute; left:0; right:0; top:0; height:56%; transform-origin:top; background:#e3d5c6;
+    clip-path:polygon(0 0,100% 0,50% 100%); transition:transform .6s ease; z-index:2; }
+  .env.open .flap { transform:rotateX(180deg); z-index:-1; }
+  .env.open .front { z-index:3; }
+  .env.open .card { transform:translateY(-70%); }
+  .teaser { font-size:clamp(17px,2.6vw,21px); line-height:1.55; margin-bottom:18px; }
+  .btn { border:0; border-radius:999px; padding:10px 22px; font-size:15px; cursor:pointer; color:#fff;
+    background:#b7404e; box-shadow:0 4px 14px rgba(150,20,40,.35); font-family:var(--font-ui); font-weight:600; transition:transform .15s; }
+  .btn:hover { transform:translateY(-1px); }
+  .btn.ghost { background:transparent; color:#8a3a42; box-shadow:none; border:1px solid #d9b9b9; }
+  .row { display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+
+  /* Opened letter */
+  .msg h2 { font-family:inherit; font-weight:400; color:#a4202f; font-size:clamp(22px,3.6vw,30px); margin-bottom:6px; }
+  .msg .to { font-style:italic; color:#8a6a6a; margin-bottom:16px; }
+  .msg .body { white-space:pre-line; line-height:1.75; font-size:16px; text-align:left; max-height:42vh; overflow:auto; padding-right:4px; }
+  .msg .sign { text-align:right; margin-top:16px; font-style:italic; color:#7d4a50; }
+  .reveal { animation:rise .8s cubic-bezier(.2,.9,.3,1); }
+  @keyframes rise { from { opacity:0; transform:translateY(24px); } }
+
+  /* Edit form */
+  .form { text-align:left; display:grid; gap:10px; }
+  .form label { font-size:12px; color:#8a6a6a; letter-spacing:.04em; }
+  .form input, .form textarea { width:100%; border:1px solid #e2d3cf; border-radius:6px; padding:8px 10px;
+    font:15px "Noto Serif","Times New Roman",serif; color:#3b2a2a; background:#fff; }
+  .form textarea { min-height:150px; resize:vertical; line-height:1.55; }
+  .inwrap { position:relative; }
+  .inwrap input, .inwrap textarea { padding-right:46px; }
+  .fbtn { position:absolute; right:6px; top:6px; height:26px; min-width:34px; padding:0 7px; border-radius:6px; cursor:pointer;
+    border:1px solid #e2c9c9; background:#fbf3f1; color:#8a3a42; font:700 12.5px var(--font-ui); }
+  .fbtn:hover, .fbtn.on { background:#b7404e; color:#fff; border-color:#b7404e; }
+  .inwrap textarea ~ .fbtn { right:20px; }   /* keep clear of the textarea scrollbar */
+  .fbtn.set::after { content:""; position:absolute; top:-3px; right:-3px; width:7px; height:7px; border-radius:50%; background:#d9a93a; }
+  #fpop { position:fixed; z-index:60; width:290px; background:#fffdf9; color:#3b2a2a; border-radius:12px; display:none;
+    box-shadow:0 18px 50px rgba(0,0,0,.45); border:1px solid #ead9d3; font-family:var(--font-ui); }
+  #fpop.show { display:block; animation:fade .15s; }
+  #fpop .hd { padding:10px 12px 8px; border-bottom:1px solid #f0e3de; display:grid; gap:6px; }
+  #fpop .hd b { font-size:13px; color:#8a3a42; }
+  #fpop .chk { display:flex; gap:7px; align-items:center; font-size:12.5px; cursor:pointer; }
+  #fpop .list { max-height:280px; overflow:auto; padding:6px; }
+  #fpop .grp { font-size:10.5px; letter-spacing:.08em; color:#a08080; padding:8px 6px 3px; }
+  #fpop .it { display:flex; justify-content:space-between; align-items:baseline; gap:8px; width:100%; text-align:left; border:0; background:none;
+    padding:6px 8px; border-radius:7px; cursor:pointer; color:#3b2a2a; }
+  #fpop .it:hover { background:#f6ece8; }
+  #fpop .it.on { background:#b7404e; color:#fff; }
+  #fpop .it .sm { font-size:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #fpop .it .nm { font:10.5px var(--font-ui); opacity:.6; white-space:nowrap; }
+  #fpop .ft { padding:8px 10px; border-top:1px solid #f0e3de; display:flex; justify-content:flex-end; }
+  #fpop .ft button { border:0; background:#b7404e; color:#fff; border-radius:999px; padding:6px 16px; cursor:pointer; font-size:13px; }
+  .hidden { display:none !important; }
+
+  /* photo group indicator */
+  #grp { position:fixed; bottom:46px; left:50%; transform:translateX(-50%); font-size:12px; letter-spacing:.06em;
+    color:#f3e6cf; background:rgba(20,16,10,.55); border:1px solid rgba(243,211,138,.25); padding:5px 12px; border-radius:999px;
+    pointer-events:none; opacity:0; transition:opacity .4s; white-space:nowrap; }
+  #grp.show { opacity:1; }
+  body.focusing #grp { opacity:0; }
+
+  /* photo editor */
+  #editor { background:rgba(5,5,8,.9); overflow:auto; align-items:safe center; }
+  #editor.show { display:flex; }
+  .ed { display:flex; gap:22px; align-items:center; max-width:960px; width:94vw; flex-wrap:wrap; justify-content:center; margin:auto; padding:18px 0; }
+  @media (max-width: 820px) {
+    .ed { gap:12px; }
+    #edCanvas { max-height:40vh !important; }
+    .ed-ctrl { gap:9px; flex-basis:100%; }
+    .chips button { padding:5px 9px; font-size:12px; }
+  }
+  .ed-stage { flex:1 1 380px; display:grid; place-items:center; min-height:200px; }
+  #edCanvas { max-width:100%; max-height:62vh; touch-action:none; cursor:grab; filter:drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
+  #edCanvas:active { cursor:grabbing; }
+  .ed-ctrl { flex:0 1 330px; color:#f3e6cf; display:grid; gap:14px; }
+  .ed-ctrl h3 { font:600 18px var(--font-ui); color:#f3d38a; }
+  .ed-row label { display:block; font-size:12px; letter-spacing:.06em; opacity:.7; margin-bottom:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips button { border:1px solid rgba(243,211,138,.3); background:rgba(255,255,255,.05); color:#f3e6cf; border-radius:999px;
+    padding:6px 11px; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; }
+  .chips button.on { background:#b7404e; border-color:#e9a0a8; }
+  .chips i.sw { width:14px; height:14px; border-radius:3px; display:inline-block; }
+  .zoomrow { display:flex; gap:8px; align-items:center; }
+  .zoomrow input { flex:1; accent-color:#d9b15a; }
+  .zoomrow button { border:0; background:rgba(255,255,255,.1); color:#fff; border-radius:8px; width:32px; height:30px; cursor:pointer; }
+  .ed-note { font-size:12px; opacity:.55; }
+  .ed .row { justify-content:flex-start; margin-top:4px; }
+  #toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.8); padding:8px 16px;
+    border-radius:999px; font-size:13px; z-index:var(--z-toast); opacity:0; transition:opacity .3s; pointer-events:none; max-width:92vw; text-align:center; }
+  /* title & font editor */
+  #typo { background:rgba(5,5,8,.92); overflow:auto; align-items:safe center; }
+  .ty { width:min(980px,94vw); margin:auto; padding:18px 0; color:#f3e6cf; display:grid; gap:14px; }
+  .ty-preview { min-height:110px; display:grid; place-items:center; text-align:center; padding:10px;
+    border-radius:14px; background:radial-gradient(ellipse at center,#2a1a10,#0a0705 70%); border:1px solid rgba(243,211,138,.2); }
+  .ty-preview div { line-height:1.15; text-shadow:0 0 18px rgba(255,220,160,.35); word-break:break-word; }
+  .ty h3 { font:600 18px var(--font-ui); color:#f3d38a; }
+  .ty input[type=text] { width:100%; border:1px solid rgba(243,211,138,.35); background:rgba(255,255,255,.06); color:#fff;
+    border-radius:8px; padding:9px 12px; font-size:16px; }
+  .ty input[type=text].bad { border-color:#d23a4f; box-shadow:0 0 0 2px rgba(210,58,79,.25); }
+  .ty-row { display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+  .ty-row label { font-size:12px; letter-spacing:.06em; opacity:.7; margin-right:6px; }
+  .ty-row input[type=range] { accent-color:#d9b15a; width:150px; vertical-align:middle; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tabs button { border:1px solid rgba(243,211,138,.3); background:transparent; color:#f3e6cf; border-radius:999px; padding:6px 14px; cursor:pointer; font-size:13px; }
+  .tabs button.on { background:#b7404e; border-color:#e9a0a8; }
+  .fgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(178px,1fr)); gap:8px; max-height:38vh; overflow:auto; padding-right:4px; }
+  .fgrid button { position:relative; text-align:left; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); color:#f6efe2;
+    border-radius:10px; padding:8px 10px 6px; cursor:pointer; min-height:64px; }
+  .fgrid button:hover { border-color:rgba(243,211,138,.5); }
+  .fgrid button.on { border-color:#f3d38a; background:rgba(243,211,138,.12); box-shadow:0 0 0 1px #f3d38a inset; }
+  .fgrid button.off { opacity:.45; }
+  .fgrid .fs { font-size:22px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  .fgrid .fn { font:11px var(--font-ui); opacity:.6; display:block; margin-top:2px; }
+  .fgrid .tag { position:absolute; top:6px; right:8px; font:10px var(--font-ui); color:#f3a0a8; }
+  .sw2 { width:24px; height:24px; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer; padding:0; }
+  .sw2.on { border-color:#fff; box-shadow:0 0 0 2px #b7404e; }
+  .ty .note { font-size:12px; opacity:.55; }
+  .ty .chk { display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer; }
+  /* shared text style controls: Word-style size box + colour palette */
+  .sc { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-start; }
+  .sc > div > label { display:block; font-size:11px; letter-spacing:.06em; opacity:.75; margin-bottom:5px; text-transform:uppercase; }
+  .combo { position:relative; z-index:20; display:inline-flex; align-items:center; border:1px solid #cdb8b2; border-radius:7px; background:#fff; height:32px; }
+  .combo input { width:70px; border:0; outline:0; background:transparent; font:600 14px var(--font-ui); color:#2a1d1d; padding:0 0 0 9px; }
+  .combo .unit { font-size:11px; color:#9a8080; padding:0 4px 0 2px; }
+  .combo .dd { border:0; border-left:1px solid #e7d8d3; background:transparent; height:100%; width:26px; cursor:pointer; color:#7a5a5a; font-size:11px; }
+  .combo .opts { position:absolute; top:calc(100% + 4px); left:0; width:100%; max-height:210px; overflow:auto; background:#fff; border:1px solid #e2d3cf;
+    border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.25); z-index:5; display:none; }
+  .combo.open { z-index:40; }
+  .combo.open .opts { display:block; }
+  .combo input::placeholder { font-size:12px; font-weight:500; color:#9a8080; }
+  .combo .opts button { display:block; width:100%; border:0; background:none; text-align:left; padding:5px 10px; font:13px var(--font-ui); color:#2a1d1d; cursor:pointer; }
+  .combo .opts button:hover, .combo .opts button.on { background:#b7404e; color:#fff; }
+  .combo.bad { border-color:#d23a4f; box-shadow:0 0 0 2px rgba(210,58,79,.25); }
+  .pal { display:flex; flex-wrap:wrap; gap:6px; align-items:center; max-width:300px; }
+  .pal .c { width:22px; height:22px; border-radius:50%; border:2px solid rgba(0,0,0,.12); cursor:pointer; padding:0; position:relative; }
+  .pal .c.on { box-shadow:0 0 0 2px #fff, 0 0 0 4px #b7404e; }
+  .pal .pick { width:26px; height:26px; border-radius:50%; cursor:pointer; position:relative; overflow:hidden; border:2px solid #fff;
+    background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red); box-shadow:0 0 0 1px rgba(0,0,0,.2); }
+  .pal .pick input { position:absolute; inset:-8px; width:44px; height:44px; opacity:0; cursor:pointer; }
+  .pal .pick.on { box-shadow:0 0 0 2px #fff, 0 0 0 4px #b7404e; }
+  .pal .rst { border:1px solid #cdb8b2; background:#fff; color:#6a4a4a; border-radius:999px; font-size:11px; padding:3px 9px; cursor:pointer; }
+  .pal .cur { font:11px var(--font-ui); opacity:.7; margin-left:2px; }
+  .ty .sc > div > label { color:#f3e6cf; }
+  .ty .pal .cur { color:#f3e6cf; }
+  #fpop .sty { padding:8px 12px 10px; border-bottom:1px solid #f0e3de; }
+  .btn.reset { background:transparent; box-shadow:none; color:#d9b15a; border:1px dashed rgba(217,177,90,.6); }
+  .paper .btn.reset { color:#8a5a3a; border-color:#d8c3a8; }
+  #fpop .ft { justify-content:space-between !important; align-items:center; }
+  #fpop .ft .lreset { background:none; color:#8a3a42; border:1px dashed #d9b9b9; padding:5px 10px; font-size:12px; }
+  #toast.err { background:#b3122a; box-shadow:0 6px 20px rgba(179,18,42,.45); }
+  .shake { animation:shake .45s; }
+  @keyframes shake { 20%,60% { transform:translateX(-8px); } 40%,80% { transform:translateX(8px); } }
+  .badge { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px; border-radius:9px;
+    background:#b7404e; color:#fff; font-size:10px; line-height:18px; text-align:center; font-weight:600; pointer-events:none; }
+  .form .bad { border-color:#d23a4f; box-shadow:0 0 0 2px rgba(210,58,79,.2); }
+
+  /* ================= read-only gift view ================= */
+  html.viewer #panel, html.viewer #fbEdit, html.viewer #fbDel, html.viewer #toEdit, html.viewer .fbtn { display:none !important; }
+  html.viewer #title { cursor:default; }
+  #giftWait { position:fixed; inset:0; z-index:65; display:none; place-items:center; text-align:center; padding:24px;
+    background:radial-gradient(ellipse at center, rgba(40,12,16,.92), rgba(3,4,7,.96)); color:#f6efe2; }
+  #giftWait.show { display:grid; }
+  #giftWait .big { font-size:48px; margin-bottom:10px; animation:bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateY(-8px); } }
+  #giftWait p { font-size:15px; line-height:1.6; max-width:340px; opacity:.85; }
+  #giftWait b { display:block; font-size:19px; margin-bottom:6px; color:var(--gold); }
+
+  /* ================= send dialog ================= */
+  #send { background:rgba(5,5,8,.9); overflow:auto; align-items:safe center; }
+  .sd { width:min(460px,94vw); margin:auto; background:#fffdf9; color:var(--ink); border-radius:16px; padding:22px 22px 18px;
+    box-shadow:var(--shadow-lg); position:relative; }
+  .sd h3 { font:700 19px var(--font-ui); color:#8a2333; margin-bottom:4px; }
+  .sd .sub { font-size:13px; color:var(--muted); line-height:1.55; margin-bottom:14px; }
+  .sd label.f { display:block; font-size:12px; font-weight:600; color:var(--muted); margin:10px 0 4px; }
+  .sd input[type=text], .sd input[type=password], .sd input[type=url] { width:100%; border:1px solid var(--line); border-radius:var(--r-sm);
+    padding:9px 11px; font:15px var(--font-ui); color:var(--ink); background:#fff; }
+  .sd input:focus { outline:none; border-color:#d9a93a; box-shadow:0 0 0 3px rgba(217,169,58,.22); }
+  .sd details { font-size:12.5px; line-height:1.6; color:var(--muted); margin-top:12px; background:#f8f0ec; border-radius:var(--r-sm); padding:8px 12px; }
+  .sd details summary { cursor:pointer; font-weight:600; color:#8a3a42; }
+  .sd details ol { padding-left:18px; margin-top:6px; }
+  .sd .note { font-size:12px; color:var(--muted); line-height:1.5; margin-top:10px; }
+  .sd .linkrow { display:flex; gap:8px; margin-top:6px; }
+  .sd .linkrow input { flex:1; font-size:13px; }
+  .sd .qrbox { display:grid; place-items:center; margin:14px 0 6px; }
+  .sd .qrbox canvas { width:220px; height:auto; border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.12); }
+  .sd .status { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; padding:5px 11px; border-radius:999px;
+    background:#fff4dc; color:#8a5a12; }
+  .sd .status.ok { background:#e6f4ea; color:#1d6b38; }
+  .sd .status.err { background:#fde8ea; color:#a4202f; }
+  .sd .prog { height:6px; background:#f1e4df; border-radius:999px; overflow:hidden; margin:14px 0 6px; }
+  .sd .prog i { display:block; height:100%; width:0; background:linear-gradient(90deg,#d9a93a,#b7404e); transition:width .3s; }
+  .sd .x { background:#f3e8e4; color:#7a4a4a; top:10px; right:10px; width:32px; height:32px; font-size:15px; }
+  .sd .hist { margin-top:14px; border-top:1px solid #f0e3de; padding-top:10px; font-size:12.5px; }
+  .sd .hist div { display:flex; justify-content:space-between; gap:8px; padding:4px 0; color:var(--muted); }
+  .sd .hist button { border:0; background:none; color:#8a3a42; font-weight:600; cursor:pointer; font-size:12.5px; }
+  .sd .btn { font-size:14px; padding:9px 18px; }
+  .sd .btn.small { padding:8px 14px; font-size:13px; }
+
+  /* ================= UI/UX polish ================= */
+  /* readable labels for Vietnamese (diacritics need ≥1.4 line-height) + AA contrast */
+  .form label { display:block; color:var(--muted); line-height:1.5; margin-bottom:3px; }
+  .form input, .form textarea, .ty input[type=text] { line-height:1.5; border-radius:var(--r-sm); transition:border-color .15s, box-shadow .15s; }
+  #fpop .grp { color:#7f5e5e; }
+  #fpop .it .nm, .fgrid .fn { opacity:.78; }
+  .combo .unit { color:#7d6262; }
+  .combo { border-radius:var(--r-sm); }
+  #fpop, .ty-preview { border-radius:var(--r-md); }
+  .ed-note, .ty .note { opacity:.75; }
+  #hint { text-shadow:0 1px 3px rgba(0,0,0,.95), 0 0 12px rgba(0,0,0,.8); }   /* stays legible over the glitter */
+  #fpop .chk input, .ty .chk input { accent-color:var(--accent); width:15px; height:15px; }
+
+  /* consistent focus / hover / active / disabled states */
+  :where(button, [role=button], select):focus-visible { outline:none; box-shadow:var(--focus-ring); }
+  .form input:focus, .form textarea:focus { outline:none; border-color:#d9a93a; box-shadow:0 0 0 3px rgba(217,169,58,.22); }
+  .ty input[type=text]:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(243,211,138,.2); }
+  .btn { transition:transform .15s, background .15s, box-shadow .15s; }
+  .btn:hover { background:var(--accent-hover); }
+  .btn.ghost:hover { background:rgba(183,64,78,.07); }
+  .btn:active, .chips button:active, .tabs button:active, #panel button:active, #focusBar button:active, .fbtn:active { transform:scale(.96); }
+  #focusBar button:hover, .chips button:hover, .tabs button:hover { border-color:rgba(243,211,138,.7); }
+  button:disabled, .btn:disabled { opacity:.5; cursor:not-allowed; transform:none !important; box-shadow:none; }
+
+  /* destructive-ish "reset" is set apart from Huỷ / Lưu so it is not hit by mistake */
+  .btn.reset { font-weight:500; padding:9px 14px; font-size:14px; }
+  .actions { display:flex; align-items:center; gap:10px; margin-top:20px; }
+  .actions .reset { margin-right:auto; }
+  .paper .actions { margin-top:18px; }
+
+  /* long overlays: keep the action bar reachable without scrolling */
+  .ty .actions, .ed .row { position:sticky; bottom:0; z-index:3; padding:12px 0 calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, rgba(5,5,8,.98) 65%, rgba(5,5,8,0)); }
+  #toast { top:calc(16px + env(safe-area-inset-top)); }
+
+  /* mobile */
+  @media (max-width: 600px) {
+    #hint { left:66px; right:12px; bottom:18px; font-size:12px; letter-spacing:.03em; text-align:left; line-height:1.45; }
+    #grp { bottom:64px; }
+    .lace { width:95vw; padding:10px; }
+    .lace-in { padding:10px; }
+    .paper { padding:24px 16px 18px; }
+    .actions .btn { padding:10px 16px; }
+    /* iOS zooms into inputs smaller than 16px */
+    .form input, .form textarea, .combo input, .ty input[type=text] { font-size:16px; }
+    #focusBar { gap:6px; bottom:16px; }
+    #focusBar button { padding:0 10px; font-size:13px; }
+  }
+  /* bigger touch targets on phones / tablets */
+  @media (pointer: coarse) {
+    #panel button { width:42px; height:42px; }
+    .fbtn { height:32px; min-width:40px; top:5px; }
+    .pal .c { width:28px; height:28px; }
+    .pal .pick { width:30px; height:30px; }
+    .combo { height:38px; }
+    .combo .dd { width:34px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="gl"></canvas>
+<canvas id="scene"></canvas>
+<div id="title">MERRY CHRISTMAS</div>
+<div id="hint">Cuộn chuột / chụm hai ngón để phóng to · kéo để xoay</div>
+<div id="toast"></div>
+<div id="giftWait"><div><div class="big">🎁</div><b id="gwTitle">Đang mở món quà…</b><p id="gwText"></p></div></div>
+
+<!-- Send: link + QR -->
+<div class="overlay" id="send">
+  <div class="sd">
+    <button class="x" data-close aria-label="Đóng">✕</button>
+
+    <div id="sdSetup" class="hidden">
+      <h3>Địa chỉ trang web của bạn</h3>
+      <div class="sub">Làm một lần. Dán địa chỉ trang sau khi bạn đưa lên GitHub Pages, để link gửi đi trỏ đúng nơi. Không cần tài khoản hay mã (token) nào.</div>
+      <label class="f" for="ghBase">Địa chỉ trang</label>
+      <input type="url" id="ghBase" placeholder="https://tentaikhoan.github.io/noel/" autocomplete="off" spellcheck="false">
+      <div class="note">Ví dụ: <b>https://nguyenvana.github.io/noel/</b> — chính là địa chỉ bạn thấy trong GitHub → Settings → Pages.</div>
+      <div class="actions"><button class="btn ghost" id="ghCancel">Huỷ</button><button class="btn" id="ghSave" style="margin-left:auto">Lưu</button></div>
+    </div>
+
+    <div id="sdReady" class="hidden">
+      <h3>Gửi món quà 🎁</h3>
+      <div class="sub" id="sdSummary"></div>
+      <div class="sub" style="margin-bottom:0">Quà được lưu thành file (đã mã hoá) trong thư mục <b>gifts</b> cạnh <b>index.html</b>. Sau đó bạn đẩy cả thư mục lên GitHub như bình thường. Người nhận chỉ <b>xem</b> được nội dung đã lưu ngay lúc này, không có nút chỉnh sửa.</div>
+      <div class="prog hidden" id="sdProg"><i></i></div>
+      <div class="note" id="sdStep"></div>
+      <div class="actions"><button class="btn reset" id="ghEdit">⚙ Địa chỉ trang</button><button class="btn ghost" id="sdCancel">Huỷ</button><button class="btn" id="sdGo">Tạo link &amp; mã QR</button></div>
+      <div class="hist hidden" id="sdHist"></div>
+    </div>
+
+    <div id="sdDone" class="hidden">
+      <h3>Món quà đã sẵn sàng để gửi</h3>
+      <span class="status" id="sdStatus">⏳ Chờ bạn đẩy thư mục lên GitHub…</span>
+      <label class="f">Link</label>
+      <div class="linkrow"><input type="text" id="sdLink" readonly><button class="btn small" id="sdCopy">Sao chép</button></div>
+      <div class="note" id="sdWhere" style="margin:10px 0 0"></div>
+      <div class="qrbox"><canvas id="sdQr"></canvas></div>
+      <div class="actions"><a class="btn ghost small" id="sdOpen" target="_blank" rel="noopener" style="text-decoration:none">Mở thử</a>
+        <button class="btn small" id="sdQrDl" style="margin-left:auto">⬇ Tải mã QR</button><button class="btn ghost small" id="sdDoneBtn">Xong</button></div>
+      <div class="note"><b>Bước tiếp theo:</b> đẩy thư mục lên GitHub; khoảng 1 phút sau link mở được. Bấm <b>Sao chép</b> hoặc <b>Xong</b> để quay lại chỉnh sửa. Nội dung được mã hoá, chìa khoá chỉ nằm trong link.</div>
+    </div>
+  </div>
+</div>
+<div id="fpop">
+  <div class="hd"><b id="fpopTitle">Font chữ</b>
+    <label class="chk"><input type="checkbox" id="fpopAll"> Áp dụng cho toàn bộ lá thư</label></div>
+  <div class="sty" id="fpopStyle"></div>
+  <div class="list" id="fpopList"></div>
+  <div class="ft"><button class="lreset" id="fpopReset">↺ Mặc định dòng này</button><button id="fpopDone">Xong</button></div>
+</div>
+<div id="grp"></div>
+
+<div id="panel">
+  <div class="dots"><i class="on"></i><i></i><i></i></div>
+  <button id="zin" data-tip="Phóng to">＋</button>
+  <button id="zout" data-tip="Thu nhỏ">－</button>
+  <button id="addPhoto" data-tip="Thêm ảnh">📷<span class="badge" id="photoCount">0</span></button>
+  <button id="editMsg" data-tip="Sửa thông điệp">✎</button>
+  <button id="editTitle" data-tip="Chữ & font chữ" style="font-size:14px;font-weight:700">Aa</button>
+  <button id="sendBtn" data-tip="Gửi quà (link + mã QR)">🎁</button>
+  <button id="spin" data-tip="Bật/tắt tự xoay">⟳</button>
+</div>
+<input type="file" id="edFile" accept="image/*" hidden>
+<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" hidden>
+
+<!-- Title & font editor -->
+<div class="overlay" id="typo">
+  <div class="ty">
+    <h3>Chữ tiêu đề &amp; font chữ</h3>
+    <div class="ty-preview"><div id="tyPreview">MERRY CHRISTMAS</div></div>
+    <input type="text" id="tyText" maxlength="60" placeholder="Nhập chữ tiêu đề, ví dụ MERRY CHRISTMAS">
+    <div class="ty-row">
+      <div id="tyStyle"></div>
+      <span><label>KHOẢNG CÁCH CHỮ</label><input type="range" id="tySpace" min="0" max="0.5" step="0.01"></span>
+    </div>
+    <div class="tabs" id="tyTabs">
+      <button data-v="serif" class="on">Serif</button><button data-v="script">Script / Thư pháp</button><button data-v="mine">Font của bạn</button>
+      <button id="fontUp" style="margin-left:auto">📁 Tải font từ máy (.ttf .otf .woff)</button>
+    </div>
+    <div class="fgrid" id="tyGrid"></div>
+    <label class="chk"><input type="checkbox" id="tyLetter"> Dùng font này cho cả lá thư (font Script có thể không đủ dấu tiếng Việt)</label>
+    <div class="actions"><button class="btn reset" id="tyReset">↺ Đặt lại mặc định</button><button class="btn ghost" id="tyCancel">Huỷ</button><button class="btn" id="tySave">Lưu</button></div>
+  </div>
+</div>
+
+<!-- Photo editor -->
+<div class="overlay" id="editor">
+  <div class="ed">
+    <div class="ed-stage"><canvas id="edCanvas"></canvas></div>
+    <div class="ed-ctrl">
+      <h3 id="edTitle">Chỉnh ảnh</h3>
+      <div class="ed-row"><label>KHUNG</label><div class="chips" id="edFrames"></div></div>
+      <div class="ed-row"><label>HƯỚNG</label><div class="chips" id="edOrient">
+        <button data-v="auto">Theo ảnh</button><button data-v="port">▯ Dọc</button><button data-v="land">▭ Ngang</button></div></div>
+      <div class="ed-row"><label>TỈ LỆ</label><div class="chips" id="edRatio">
+        <button data-v="orig">Gốc</button><button data-v="4:3">4:3 điện thoại</button><button data-v="16:9">16:9</button>
+        <button data-v="3:2">3:2 máy ảnh</button><button data-v="1:1">1:1</button></div></div>
+      <div class="chips"><button id="edPick">🖼 Chọn ảnh</button></div>
+      <div class="ed-note">🖱 Cuộn chuột để phóng to / thu nhỏ · 🤏 Chụm hai ngón trên điện thoại · Kéo ảnh để căn chỉnh</div>
+      <div class="chips"><button id="edReset">↺ Đặt lại mặc định</button></div>
+      <div class="row"><button class="btn ghost" id="edSkip">Huỷ</button><button class="btn" id="edSave">Lưu</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="focusBar">
+  <button id="fbPrev">‹</button><span id="fbCount"></span><button id="fbNext">›</button>
+  <button id="fbEdit">✎ Chỉnh ảnh</button><button id="fbDel">🗑 Gỡ</button><button id="fbClose">✕</button>
+</div>
+
+<!-- Letter -->
+<div class="overlay" id="letter">
+  <button class="x" data-close>✕</button>
+  <div class="lace"><div class="lace-in"><div class="paper serif">
+
+    <div id="stEnv">
+      <div class="teaser"><span id="tTeaser"></span><br><span id="tFor"></span></div>
+      <div class="env" id="env">
+        <div class="back"></div>
+        <div class="card">♥</div>
+        <div class="front"></div>
+        <div class="flap"></div>
+      </div>
+      <div class="row"><button class="btn" id="openEnv">Mở thư 💌</button></div>
+    </div>
+
+    <div id="stMsg" class="msg hidden">
+      <h2 id="mTitle"></h2>
+      <div class="to" id="mTo"></div>
+      <div class="body" id="mBody"></div>
+      <div class="sign" id="mSign"></div>
+      <div class="row">
+        <button class="btn ghost" id="toEdit">✎ Chỉnh sửa</button>
+        <button class="btn" data-close>Đóng</button>
+      </div>
+    </div>
+
+    <div id="stEdit" class="hidden">
+      <div class="form">
+        <div><label>Tiêu đề thư</label><input id="fTitle"></div>
+        <div><label>Câu mở đầu (trên phong bì)</label><input id="fTeaser"></div>
+        <div><label>Tên người nhận</label><input id="fName"></div>
+        <div><label>Nội dung</label><textarea id="fBody"></textarea></div>
+        <div><label>Lời ký</label><input id="fSign"></div>
+      </div>
+      <div class="actions">
+        <button class="btn reset" id="resetEdit">↺ Mặc định</button>
+        <button class="btn ghost" id="cancelEdit">Huỷ</button>
+        <button class="btn" id="saveEdit">Lưu</button>
+      </div>
+    </div>
+
+  </div></div></div>
+</div>
+
+<script>
+(() => {
+/* ---------------- helpers ---------------- */
+const $ = id => document.getElementById(id);
+// gift view: ?g=<id>#<key>
+const GIFT_ID = (/[?&]g=([A-Za-z0-9_-]+)/.exec(location.search) || [])[1] || null;
+const GIFT_KEY = GIFT_ID ? location.hash.replace(/^#/, '') : '';
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const lerp = (a,b,t) => a + (b-a)*t;
+const smooth = (t,a,b) => { const x = clamp((t-a)/(b-a),0,1); return x*x*(3-2*x); };
+const toast = (msg, err) => { const t=$('toast'); t.textContent=msg; t.classList.toggle('err', !!err); t.style.opacity=1; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.opacity=0, err ? 2600 : 1800); };
+const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+
+/* ---------------- canvases ----------------
+   bg  (2D)   : background, stars, warm body glow
+   gl  (WebGL): every particle of the tree / cloud
+   scene (2D) : photos, heart, star, snow, focused photo + receives input */
+const bgc = $('bg'), bctx = bgc.getContext('2d');
+const glc = $('gl');
+const cv = $('scene'), ctx = cv.getContext('2d');
+let W, H, DPR, S;
+// render resolution steps down on its own when frames get slow
+const DPR_STEPS = [1.5, 1.2, 1, .8];
+let dprStep = 0, frameAvg = 16, slowFor = 0;
+let haloCache = null;
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, DPR_STEPS[dprStep]);
+  haloCache = null;
+  W = innerWidth; H = innerHeight;
+  for (const c of [bgc, cv, glc]) { c.width = W*DPR; c.height = H*DPR; }
+  bctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  if (gl) gl.viewport(0, 0, glc.width, glc.height);
+  S = Math.min(H*0.66/640, W*0.86/540);
+}
+
+/* ---------------- small 2D sprites (overlay only) ---------------- */
+function glowSprite(col) {
+  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  grd.addColorStop(0,'#fff'); grd.addColorStop(.15,col); grd.addColorStop(.45,col.replace('1)','.25)')); grd.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0,0,s,s);
+  return c;
+}
+const GLOW_GOLD = glowSprite('rgba(255,214,140,1)'), GLOW_RED = glowSprite('rgba(255,120,110,1)');
+const SNOW = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(8,8,0,8,8,8); gr.addColorStop(0,'#fff'); gr.addColorStop(.6,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0,0,16,16); return c; })();
+const pick = w => { let s=w.reduce((a,b)=>a+b), r=Math.random()*s; for (let i=0;i<w.length;i++) { if ((r-=w[i])<0) return i; } return 0; };
+const hex = h => [parseInt(h.slice(1,3),16)/255, parseInt(h.slice(3,5),16)/255, parseInt(h.slice(5,7),16)/255];
+
+/* ---------------- tree model ---------------- */
+const TOP = -320, BASE = 300, RB = 250, SR = 360;
+const coneR = y => RB * clamp((y - TOP) / (BASE - TOP), 0, 1);
+function sphere(rMin, rMax) {
+  let x, y, z, l;
+  do { x = Math.random()*2-1; y = Math.random()*2-1; z = Math.random()*2-1; l = Math.hypot(x,y,z); } while (l > 1 || l < .01);
+  const r = SR * (rMin + (rMax - rMin) * Math.cbrt(Math.random()));
+  return { sx: x/l*r, sy: y/l*r*.92, sz: z/l*r };
+}
+// particle types: 0 glow dot (additive), 1 shaded bauble, 2 gift box
+const P = [];
+function add(type, tx, ty, tz, size, col, o = {}) {
+  const sp = o.sp || sphere(.08, 1);
+  P.push({ type, tx, ty, tz, ...sp, size, col: hex(col), col2: hex(o.col2 || col), gloss: o.gloss ?? 1,
+    d: Math.random(), ph: o.ph ?? Math.random()*7, tw: o.tw ?? (.6 + Math.random()*2.4), bt: .6 + Math.random()*1.8 });
+}
+// bauble finishes: [base, highlight, gloss]
+const BAUBLES = [
+  ['#DC143C','#FF6B81', 1],    // glossy crimson
+  ['#D4AF37','#FFF8DC', .9],   // champagne gold
+  ['#C0C0C0','#F5F5F5', .25],  // frosted silver (matte)
+  ['#046307','#50C878', 1],    // emerald green glass
+  ['#F8F6F0','#FFFFFF', .45],  // pearl white satin
+  ['#191970','#4169E1', 1],    // midnight blue
+  ['#B76E79','#F4C2C2', 1],    // rose gold mirror
+];
+const BAUBLE_W = [5,5,3,3,2,3,3];
+const bauble = () => { const b = BAUBLES[pick(BAUBLE_W)]; return { col: b[0], o: { col2: b[1], gloss: b[2] } }; };
+// gift styles: [box, ribbon]
+const GIFTS = [['#B22222','#FFD700'], ['#1B4D3E','#F7E7CE'], ['#F8F9FA','#FF2400'], ['#0F1C3F','#C0C0C0'], ['#C19A6B','#FFFFF0'], ['#DAA520','#9B111E']];
+const gift = () => GIFTS[Math.floor(Math.random()*GIFTS.length)];
+const LIGHT_COLS = ['#ffd68c','#fff1cf','#ff8a7a'], LIGHT_W = [6,4,1];
+const DOT_COLS = ['#ffcf5a','#ff9a2e','#ffe9a8','#ff4a3a','#7be36a'], DOT_W = [6,4,3,2,1];
+
+for (let i = 0; i < 1000; i++) {                       // small baubles + fairy lights
+  const u = Math.sqrt(Math.random()), y = TOP + 22 + u*(BASE - TOP - 22);
+  const r = coneR(y) * (0.72 + Math.random()*0.33), a = Math.random()*Math.PI*2;
+  if (Math.random() < .8) add(0, Math.cos(a)*r, y, Math.sin(a)*r, (1.4 + Math.random()*2.6)*4.2, LIGHT_COLS[pick(LIGHT_W)]);
+  else { const b = bauble(); add(1, Math.cos(a)*r, y, Math.sin(a)*r, (2.5 + Math.pow(Math.random(),2.4)*5)*2, b.col, b.o); }
+}
+for (let i = 0; i < 60; i++) {                         // feature baubles hung on the outside
+  const u = .12 + .84*Math.sqrt((i + Math.random())/60), y = TOP + u*(BASE - TOP);
+  const a = i*2.39996 + Math.random()*.5, r = coneR(y) + 8;
+  const b = bauble(); add(1, Math.cos(a)*r, y, Math.sin(a)*r, (8 + Math.random()*7)*2, b.col, b.o);
+}
+for (let i = 0; i < 40; i++) {                         // baubles on the floor
+  const a = Math.random()*Math.PI*2, r = RB*(0.5 + Math.random()*0.75);
+  const b = bauble(); add(1, Math.cos(a)*r, BASE + 8 + Math.random()*28, Math.sin(a)*r, (3 + Math.random()*6)*2, b.col, b.o);
+}
+for (let i = 0; i < 380; i++) {                        // garland spiral
+  const u = i/380, y = TOP + 40 + u*(BASE-TOP-50), a = u*Math.PI*2*6.5, r = coneR(y) + 4;
+  add(0, Math.cos(a)*r, y, Math.sin(a)*r, 1.6*4.2, '#ffd68c', { ph: i*.25, tw: 3 });
+}
+for (let i = 0; i < 26; i++) {                         // presents tucked in the tree
+  const u = Math.sqrt(Math.random()), y = TOP + 70 + u*(BASE-TOP-70), a = Math.random()*Math.PI*2, r = coneR(y)*.85 + 6;
+  const g = gift(); add(2, Math.cos(a)*r, y, Math.sin(a)*r, (9 + Math.random()*8)*2, g[0], { col2: g[1] });
+}
+for (let i = 0; i < 16; i++) {                         // presents under the tree
+  const a = Math.random()*Math.PI*2, r = RB*(0.5 + Math.random()*0.6);
+  const g = gift(); add(2, Math.cos(a)*r, BASE + 4 + Math.random()*18, Math.sin(a)*r, (16 + Math.random()*10)*2, g[0], { col2: g[1] });
+}
+for (let i = 0; i < 7000; i++) {                       // dense glitter body
+  const u = Math.sqrt(Math.random()), y = TOP + 15 + u*(BASE - TOP - 10), a = Math.random()*Math.PI*2;
+  const r = coneR(y) * Math.pow(Math.random(), .45) * 1.02;
+  add(0, Math.cos(a)*r, y, Math.sin(a)*r, (.8 + Math.random()*1.8)*4.6, DOT_COLS[pick(DOT_W)],
+    { sp: sphere(0, 1.05), tw: 1 + Math.random()*4 });
+}
+const dust = Array.from({length:260}, () => ({ x:Math.random(), y:Math.random(), r:Math.random()*1.4+.3, p:Math.random()*7, s:Math.random() }));
+const snow = Array.from({length:150}, () => ({ x:Math.random(), y:Math.random(), r:.8 + Math.random()*2.4, v:.03 + Math.random()*.07, p:Math.random()*7 }));
+
+/* ---------------- WebGL particle renderer ---------------- */
+const gl = glc.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true });
+const VS = `
+attribute vec3 aTree, aSph, aCol, aCol2;
+attribute vec4 aMisc;      // d, ph, tw, size
+attribute vec3 aKind;      // type, bt, gloss
+uniform float uBurst, uTime, uYaw, uD, uF, uS, uOpen, uDpr, uPass;
+uniform vec2 uRes, uCenter;
+varying vec3 vCol, vCol2; varying float vA, vType, vFlash, vRot, vGloss;
+float ease(float x){ return x < .5 ? 4.*x*x*x : 1. - pow(-2.*x + 2., 3.)/2.; }
+void main(){
+  float type = aKind.x;
+  // pass 0: baubles+gifts (normal blend), 1: glow dots (additive), 2: bauble flashes (additive)
+  float d = aMisc.x, ph = aMisc.y, tw = aMisc.z, size = aMisc.w;
+  float lm = ease(smoothstep(d*.45, d*.45 + .55, uBurst));
+  float fl = lm * (type < .5 ? 8. : 10.);
+  vec3 p = mix(aTree, aSph, lm) + vec3(sin(uTime*(.4+tw*.3) + ph), cos(uTime*(.32+tw*.24) + ph), 0.) * fl;
+  float c = cos(uYaw), s = sin(uYaw);
+  float rx = p.x*c - p.z*s, rz = p.x*s + p.z*c;
+  float dd = uD + rz;
+  if (dd < 40.) { gl_Position = vec4(2.,2.,2.,1.); gl_PointSize = 0.; return; }
+  float k = uF / dd * uS;
+  vec2 sc = uCenter + vec2(rx, p.y) * k;
+  gl_Position = vec4(sc.x / uRes.x * 2. - 1., 1. - sc.y / uRes.y * 2., clamp(dd / 4000., 0., 1.), 1.);
+  float depth = clamp((360. - rz) / 720., 0., 1.);
+  float frontFade = 1. - uOpen * smoothstep(-20., 90., -rz) * .9;
+  float a = (.35 + .65*depth) * frontFade;
+  float sz = size * k;
+  vType = type; vCol = aCol; vCol2 = aCol2; vGloss = aKind.z; vRot = ph + uTime*.4*lm; vFlash = 0.;
+  if (type < .5) {
+    a = (.45 + .55*depth) * frontFade * (.55 + .45*sin(uTime*tw + ph)) * (1. + lm*.5);
+    sz *= 1. + lm*.3;
+  } else if (type < 1.5) {
+    sz *= 1. - lm*.25;
+    if (uPass == 2.) {
+      float f = pow(max(0., sin(uTime*aKind.y + ph)), 12.);
+      if (f < .03 || sz < 2.5) { gl_Position = vec4(2.,2.,2.,1.); gl_PointSize = 0.; return; }
+      vFlash = f; sz *= 2.2 + f*2.6;
+    }
+  } else {
+    a = (.6 + .4*depth) * frontFade;
+  }
+  vA = a;
+  gl_PointSize = max(sz * uDpr, 1.);
+}`;
+const FS = `
+precision highp float;
+uniform float uPass;
+varying vec3 vCol, vCol2; varying float vA, vType, vFlash, vRot, vGloss;
+void main(){
+  vec2 q = gl_PointCoord * 2. - 1.;
+  float r = length(q);
+  if (uPass == 1.) {                         // glowing dot
+    if (r > 1.) discard;
+    float core = exp(-r*r*12.);
+    float halo = pow(1. - r, 1.7);
+    vec3 col = vCol * halo * 1.15 + vec3(1., .97, .9) * core;
+    gl_FragColor = vec4(col * vA * 1.3, 0.);
+    return;
+  }
+  if (uPass == 2.) {                         // flash halo + four point glint
+    if (r > 1.) discard;
+    float halo = pow(1. - r, 3.) * .9;
+    float star = max(exp(-abs(q.x)*40.) , exp(-abs(q.y)*40.)) * pow(1. - r, 1.5);
+    vec3 col = vCol * halo + vec3(1., .95, .85) * (star * smoothstep(.25, .8, vFlash) + exp(-r*r*30.));
+    gl_FragColor = vec4(col * vFlash * vA, 0.);
+    return;
+  }
+  if (vType > 1.5) {                         // gift box seen from above: ribbon cross + bow
+    float c = cos(vRot), s = sin(vRot);
+    vec2 g = mat2(c, -s, s, c) * q;
+    float m = max(abs(g.x), abs(g.y));
+    if (m > .74 || vA < .12) discard;
+    vec3 body = vCol * (1.12 - .3*(g.x + g.y));
+    body *= 1. - .25*smoothstep(.62, .74, m);                      // edge shading
+    vec3 rib = vCol2 * (1.05 - .25*g.y);
+    if (abs(g.x) < .12 || abs(g.y) < .12) body = rib + .12*smoothstep(.12, 0., min(abs(g.x), abs(g.y)));
+    // bow: two loops and a knot
+    vec2 l1 = (g - vec2(-.2, -.12)) / vec2(.2, .13), l2 = (g - vec2(.2, -.12)) / vec2(.2, .13);
+    float loop = min(abs(length(l1) - .75), abs(length(l2) - .75));
+    if (loop < .3) body = vCol2 * (1.15 - .4*loop/.3);
+    if (length(g - vec2(0., -.1)) < .1) body = vCol2 * .85;
+    gl_FragColor = vec4(body * vA, vA);
+    return;
+  }
+  if (r > 1.) discard;                       // shaded bauble
+  if (vA < .12) discard;
+  vec3 n = vec3(q.x, -q.y, sqrt(max(0., 1. - r*r)));
+  vec3 L = normalize(vec3(-.45, .55, .7));
+  float diff = max(dot(n, L), 0.);
+  float sp = pow(max(dot(reflect(-L, n), vec3(0.,0.,1.)), 0.), mix(6., 40., vGloss));
+  vec3 col = mix(vCol, vCol2, smoothstep(.3, 1., diff)) * (.25 + .85*diff) + vCol2 * sp * mix(.25, 1.1, vGloss);
+  col += vCol2 * .18 * pow(1. - n.z, 2.) * vGloss;                // rim reflection
+  col *= 1. - .35 * smoothstep(.75, 1., r);
+  float edge = 1. - smoothstep(.92, 1., r);
+  gl_FragColor = vec4(col * vA * edge, vA * edge);
+}`;
+let prog, U = {}, glOK = false;
+if (gl) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    // order: baubles/gifts by size not needed (depth test), but put them first so glow can test against them
+    // sorted: baubles, then gifts, then glow dots, so every pass draws only its own range
+    const order = { 1: 0, 2: 1, 0: 2 };
+    P.sort((a, b) => order[a.type] - order[b.type]);
+    const N = P.length, STR = 19, data = new Float32Array(N*STR);
+    P.forEach((p, i) => {
+      data.set([p.tx, p.ty, p.tz, p.sx, p.sy, p.sz, p.col[0], p.col[1], p.col[2], p.col2[0], p.col2[1], p.col2[2],
+                p.d, p.ph, p.tw, p.size, p.type, p.bt, p.gloss], i*STR);
+    });
+    U.nBall = P.filter(p => p.type === 1).length;
+    U.nSolid = U.nBall + P.filter(p => p.type === 2).length;
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const attr = (name, n, off) => { const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, STR*4, off*4); };
+    attr('aTree', 3, 0); attr('aSph', 3, 3); attr('aCol', 3, 6); attr('aCol2', 3, 9); attr('aMisc', 4, 12); attr('aKind', 3, 16);
+    for (const n of ['uBurst','uTime','uYaw','uD','uF','uS','uOpen','uDpr','uPass','uRes','uCenter']) U[n] = gl.getUniformLocation(prog, n);
+    U.N = N;
+    gl.clearColor(0,0,0,0);
+    glOK = true;
+  } catch (e) { console.error(e); window.noelGlError = String(e); }
+}
+addEventListener('resize', resize); resize();
+if (!glOK) setTimeout(() => toast('Trình duyệt không hỗ trợ WebGL – hãy mở bằng Chrome/Edge'), 500);
+
+function drawGL(cam, t, burst, openUp) {
+  if (!glOK) return;
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniform1f(U.uBurst, burst); gl.uniform1f(U.uTime, t); gl.uniform1f(U.uYaw, cam.yaw);
+  gl.uniform1f(U.uD, cam.D); gl.uniform1f(U.uF, cam.F); gl.uniform1f(U.uS, S); gl.uniform1f(U.uOpen, openUp);
+  gl.uniform1f(U.uDpr, DPR); gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uCenter, cam.cx, cam.cy);
+  // pass 0: solid baubles & gifts with depth
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(U.uPass, 0); gl.drawArrays(gl.POINTS, 0, U.nSolid);
+  // pass 1: glow dots, additive, hidden behind baubles
+  gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.uniform1f(U.uPass, 1); gl.drawArrays(gl.POINTS, U.nSolid, U.N - U.nSolid);
+  // pass 2: flashes on baubles, on top
+  gl.disable(gl.DEPTH_TEST);
+  gl.uniform1f(U.uPass, 2); gl.drawArrays(gl.POINTS, 0, U.nBall);
+}
+
+/* ---------------- photos (IndexedDB) ---------------- */
+let photos = [];
+let db = null;
+const dbReady = new Promise(res => {
+  try {
+    const rq = indexedDB.open('noel-tree', 2);
+    rq.onupgradeneeded = () => {
+      const d = rq.result;
+      if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos', { keyPath:'id', autoIncrement:true });
+      if (!d.objectStoreNames.contains('fonts')) d.createObjectStore('fonts', { keyPath:'name' });
+    };
+    rq.onsuccess = () => { db = rq.result; res(); };
+    rq.onerror = () => res();
+  } catch { res(); }
+});
+const store = mode => db.transaction('photos', mode).objectStore('photos');
+const MAX_PHOTOS = 50, PER_GROUP = 5;
+let legacyFrames = {};
+try { legacyFrames = JSON.parse(localStorage.getItem('noel-frames') || '{}'); } catch {}
+const defaultCfg = (n, id) => ({ style: legacyFrames[id] ?? 0, orient: 'auto', ratio: 'orig', zoom: 1, px: 0, py: 0 });
+function addPhotoObj(rec) {
+  const img = new Image(); img.src = rec.data;
+  const cfg = { ...defaultCfg(photos.length, rec.id), ...(rec.cfg || {}) };
+  photos.push({ ...rec, cfg, img, d: Math.random()*.5, ph: Math.random()*7, ga: 0 });
+  layoutPhotos();
+}
+function saveCfg(ph) {
+  if (db && typeof ph.id === 'number') try { store('readwrite').put({ id: ph.id, data: ph.data, cfg: ph.cfg }); } catch {}
+}
+dbReady.then(() => {
+  if (!db || GIFT_ID) return;               // a gift shows its own snapshot, never this browser's photos
+  const rq = store('readonly').getAll();
+  rq.onsuccess = () => rq.result.forEach(addPhotoObj);
+});
+function savePhoto(data, cfgIn) {
+  return new Promise(res => {
+    const cfg = cfgIn || defaultCfg(photos.length);
+    if (!db) { addPhotoObj({ id: 'm'+Date.now()+Math.random(), data, cfg }); return res(); }
+    const rq = store('readwrite').add({ data, cfg });
+    rq.onsuccess = () => { addPhotoObj({ id: rq.result, data, cfg }); res(); };
+    rq.onerror = () => { addPhotoObj({ id: 'm'+Date.now(), data, cfg }); res(); };
+  });
+}
+function deletePhoto(idx) {
+  const p = photos[idx]; if (!p) return;
+  if (db && typeof p.id === 'number') store('readwrite').delete(p.id);
+  photos.splice(idx, 1); layoutPhotos();
+  toast(`Đã gỡ ảnh · còn ${photos.length}/${MAX_PHOTOS}`);
+}
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const m = 1100, sc = Math.min(1, m / Math.max(im.width, im.height));
+        const c = document.createElement('canvas'); c.width = im.width*sc; c.height = im.height*sc;
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', .86));
+      };
+      im.onerror = rej; im.src = fr.result;
+    };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+// every group uses the same 5 slots, spread evenly around the cloud
+const SLOTS = Array.from({ length: PER_GROUP }, (_, k) => {
+  const a = k/PER_GROUP*Math.PI*2 + .3, y = [-150, 40, -40, 150, -95][k % 5], r = SR*.62;
+  const ty = TOP + 150 + (k/(PER_GROUP - 1))*(BASE - TOP - 260);
+  return { sx: Math.cos(a)*r, sy: y, sz: Math.sin(a)*r, tx: Math.cos(a)*coneR(ty)*.55, ty, tz: Math.sin(a)*coneR(ty)*.55 };
+});
+let grp = 0, yawAtGroup = 0;
+const groupCount = () => Math.max(1, Math.ceil(photos.length / PER_GROUP));
+function layoutPhotos() {
+  photos.forEach((p, i) => Object.assign(p, SLOTS[i % PER_GROUP]));
+  grp = Math.min(grp, groupCount() - 1);
+}
+function setGroup(g, quiet) {
+  const n = groupCount();
+  grp = ((g % n) + n) % n; yawAtGroup = yaw;
+  // free framed copies of photos that are not on screen any more
+  photos.forEach((p, i) => { if (Math.floor(i / PER_GROUP) !== grp && (!focus || focus.i !== i)) p.framed = null; });
+  if (!quiet && n > 1) toast(`Nhóm ${grp + 1}/${n}`);
+}
+
+/* ---------------- camera & state ---------------- */
+let zoom = 0, zoomT = 0, burst = 0;
+let yaw = 0, yawV = 0, autoSpin = true;
+const LEVELS = [0, .4, 1];
+let hits = [], heartHit = null, photoRects = [];
+let focus = null;
+let workAvg = 0;
+
+function project(x, y, z, cam) {
+  const rx = x*cam.c - z*cam.s, rz = x*cam.s + z*cam.c;
+  const d = cam.D + rz;
+  if (d < 40) return null;
+  const k = cam.F / d * S;
+  return { x: cam.cx + rx*k, y: cam.cy + y*k, k, rz };
+}
+function heartPath(g, x, y, s) {
+  g.beginPath();
+  g.moveTo(x, y + s*.32);
+  g.bezierCurveTo(x - s*1.05, y - s*.35, x - s*.5, y - s*1.05, x, y - s*.48);
+  g.bezierCurveTo(x + s*.5, y - s*1.05, x + s*1.05, y - s*.35, x, y + s*.32);
+  g.closePath();
+}
+const ease = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2;
+/* ---------------- Christmas photo frames ----------------
+   Each photo is rendered once into its frame (offscreen), then only scaled per frame. */
+const FRAMES = ['Classic Crimson', 'Velvet Ruby', 'Candy Cane', 'Holly & Berry', 'Snow-Dusted'];
+function leaf(g, x, y, len, ang) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.beginPath(); g.moveTo(0, 0);
+  for (let i = 0; i <= 6; i++) { const t = i/6, w = Math.sin(t*Math.PI)*len*.32*(i % 2 ? 1 : .7); g.lineTo(t*len, -w); }
+  for (let i = 6; i >= 0; i--) { const t = i/6, w = Math.sin(t*Math.PI)*len*.32*(i % 2 ? 1 : .7); g.lineTo(t*len, w); }
+  g.closePath();
+  const gr = g.createLinearGradient(0, -len*.3, 0, len*.3); gr.addColorStop(0, '#3fae4a'); gr.addColorStop(1, '#14581c');
+  g.fillStyle = gr; g.fill();
+  g.strokeStyle = 'rgba(200,255,200,.45)'; g.lineWidth = Math.max(1, len*.03);
+  g.beginPath(); g.moveTo(len*.05, 0); g.lineTo(len*.92, 0); g.stroke();
+  g.restore();
+}
+function holly(g, x, y, s, flip) {
+  leaf(g, x, y, s, flip ? Math.PI*.95 : -.15);
+  leaf(g, x, y, s*.9, flip ? Math.PI*.6 : .45 + Math.PI*.05);
+  for (const [dx, dy] of [[0, 0], [s*.16, s*.1], [-s*.04, s*.18]]) {
+    const r = s*.12, bx = x + (flip ? -dx : dx), by = y + dy;
+    const gr = g.createRadialGradient(bx - r*.35, by - r*.35, r*.1, bx, by, r);
+    gr.addColorStop(0, '#ff8a8a'); gr.addColorStop(.4, '#e0141e'); gr.addColorStop(1, '#7a0008');
+    g.fillStyle = gr; g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill();
+  }
+}
+const RATIOS = { '1:1': 1, '4:3': 4/3, '3:2': 3/2, '16:9': 16/9 };
+function aspectOf(img, cfg) {
+  const nat = img.naturalWidth / img.naturalHeight;
+  const R = cfg.ratio === 'orig' ? Math.max(nat, 1/nat) : RATIOS[cfg.ratio];
+  const orient = cfg.orient === 'auto' ? (nat >= 1 ? 'land' : 'port') : cfg.orient;
+  return orient === 'land' ? R : 1/R;
+}
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+let lastSlack = { x: 0, y: 0 };
+function framePhoto(img, cfg, M = 560) {
+  const style = cfg.style; seed = 1234567;
+  const A = aspectOf(img, cfg);
+  const iw = Math.round(A >= 1 ? M : M*A), ih = Math.round(A >= 1 ? M/A : M);
+  const b = Math.round(Math.max(iw, ih) * .075);
+  const top = style === 4 ? Math.round(b*.9) : 0;           // room for the snow cap
+  const c = document.createElement('canvas'); c.width = iw + b*2; c.height = ih + b*2 + top;
+  const g = c.getContext('2d'), W2 = c.width, H2 = c.height, fy = top;
+  const frameRect = () => { g.beginPath(); g.rect(0, fy, W2, H2 - fy); g.rect(b, fy + b, iw, ih); };
+  // drop shadow under the frame
+  g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = b*.4; g.shadowOffsetY = b*.15;
+  g.fillStyle = '#000'; g.fillRect(b*.15, fy + b*.15, W2 - b*.3, H2 - fy - b*.3); g.restore();
+  g.clearRect(b, fy + b, iw, ih);
+
+  g.save(); frameRect(); g.clip('evenodd');
+  if (style === 0) {                                         // Classic Crimson
+    const gr = g.createLinearGradient(0, fy, W2, H2);
+    gr.addColorStop(0, '#e0405a'); gr.addColorStop(.5, '#C41E3A'); gr.addColorStop(1, '#7e0f22');
+    g.fillStyle = gr; g.fillRect(0, fy, W2, H2);
+  } else if (style === 1) {                                  // Velvet Ruby
+    const gr = g.createRadialGradient(W2/2, fy + (H2-fy)/2, 0, W2/2, fy + (H2-fy)/2, Math.max(W2, H2)*.7);
+    gr.addColorStop(0, '#a0102e'); gr.addColorStop(.7, '#800020'); gr.addColorStop(1, '#4a0012');
+    g.fillStyle = gr; g.fillRect(0, fy, W2, H2);
+    for (let i = 0; i < 2500; i++) {                         // velvet nap
+      g.fillStyle = rnd() < .5 ? 'rgba(255,120,150,.05)' : 'rgba(0,0,0,.08)';
+      g.fillRect(rnd()*W2, fy + rnd()*(H2-fy), 2, 2);
+    }
+  } else if (style === 2) {                                  // Candy Cane stripes
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, fy, W2, H2);
+    g.fillStyle = '#D2042D';
+    const st = b*.7;
+    for (let x = -H2; x < W2 + H2; x += st*2) {
+      g.beginPath(); g.moveTo(x, H2); g.lineTo(x + st, H2); g.lineTo(x + st + H2, 0); g.lineTo(x + H2, 0); g.fill();
+    }
+    const sh = g.createLinearGradient(0, fy, 0, H2); sh.addColorStop(0, 'rgba(255,255,255,.25)'); sh.addColorStop(1, 'rgba(0,0,0,.15)');
+    g.fillStyle = sh; g.fillRect(0, fy, W2, H2);
+  } else if (style === 3) {                                  // Holly & Berry scarlet
+    const gr = g.createLinearGradient(0, fy, W2, H2);
+    gr.addColorStop(0, '#ff5a3a'); gr.addColorStop(.5, '#FF2400'); gr.addColorStop(1, '#b81a00');
+    g.fillStyle = gr; g.fillRect(0, fy, W2, H2);
+  } else {                                                   // Snow-dusted terracotta wood
+    g.fillStyle = '#B22222'; g.fillRect(0, fy, W2, H2);
+    for (let i = 0; i < 70; i++) {                           // wood grain
+      g.strokeStyle = `rgba(${rnd() < .5 ? '60,10,5' : '230,120,90'},${.08 + rnd()*.12})`;
+      g.lineWidth = 1 + rnd()*2;
+      const horiz = rnd() < .5, o = rnd()*(horiz ? H2 : W2);
+      g.beginPath();
+      if (horiz) { g.moveTo(0, o); g.bezierCurveTo(W2*.3, o + 6, W2*.7, o - 6, W2, o); }
+      else { g.moveTo(o, fy); g.bezierCurveTo(o + 6, fy + H2*.3, o - 6, fy + H2*.7, o, H2); }
+      g.stroke();
+    }
+  }
+  // bevel: light top-left, dark bottom-right
+  g.lineWidth = b*.12;
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.strokeRect(b*.06, fy + b*.06, W2 - b*.12, H2 - fy - b*.12);
+  g.strokeStyle = 'rgba(0,0,0,.3)'; g.strokeRect(b*.94, fy + b*.94, iw + b*.12, ih + b*.12);
+  g.restore();
+
+  // photo, cropped to the frame opening (cover + zoom + pan)
+  const s0 = Math.max(iw / img.naturalWidth, ih / img.naturalHeight) * cfg.zoom;
+  const dw = img.naturalWidth*s0, dh = img.naturalHeight*s0;
+  lastSlack = { x: dw - iw, y: dh - ih, ix: b, iy: fy + b, iw, ih };
+  g.save(); g.beginPath(); g.rect(b, fy + b, iw, ih); g.clip();
+  g.drawImage(img, b + (iw - dw)/2 + cfg.px*(dw - iw)/2, fy + b + (ih - dh)/2 + cfg.py*(dh - ih)/2, dw, dh);
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(b, fy + b, iw, ih);
+
+  if (style === 0 || style === 1) {                          // thin metallic gold inner border
+    const gold = g.createLinearGradient(0, fy, W2, H2);
+    const gc = style === 0 ? ['#fff3a0', '#FFD700', '#b8860b'] : ['#f3df9a', '#D4AF37', '#8a6a1a'];
+    gold.addColorStop(0, gc[0]); gold.addColorStop(.5, gc[1]); gold.addColorStop(1, gc[2]);
+    g.strokeStyle = gold; g.lineWidth = b*.13;
+    g.strokeRect(b - b*.12, fy + b - b*.12, iw + b*.24, ih + b*.24);
+    if (style === 1) {                                       // ornate corners
+      g.fillStyle = gold; g.strokeStyle = gold; g.lineWidth = b*.07;
+      for (const [cx, cy, sx, sy] of [[b*.5, fy + b*.5, 1, 1], [W2 - b*.5, fy + b*.5, -1, 1], [b*.5, H2 - b*.5, 1, -1], [W2 - b*.5, H2 - b*.5, -1, -1]]) {
+        g.save(); g.translate(cx, cy); g.scale(sx, sy);
+        g.beginPath(); g.arc(0, 0, b*.2, 0, 7); g.fill();
+        for (const ang of [0, Math.PI/2]) {
+          g.save(); g.rotate(ang);
+          g.beginPath(); g.moveTo(b*.2, 0); g.bezierCurveTo(b*.7, -b*.15, b*.9, b*.3, b*.6, b*.3); g.stroke();
+          g.beginPath(); g.arc(b*.6, b*.22, b*.08, 0, 7); g.stroke();
+          g.restore();
+        }
+        g.restore();
+      }
+    }
+  }
+  if (style === 3) {                                         // holly sprigs on two corners
+    holly(g, b*.6, fy + b*.7, b*2.1, false);
+    holly(g, W2 - b*.6, H2 - b*.7, b*2.1, true);
+  }
+  if (style === 4) {                                         // fluffy snow cap along the top
+    const sy = fy + b*.35;
+    g.fillStyle = '#F8F9FA'; g.beginPath(); g.moveTo(0, sy + b*.3);
+    let x = 0;
+    while (x < W2) { const r = b*(.35 + rnd()*.4); g.arc(x + r, sy - r*.25, r, Math.PI, 0); x += r*1.7; }
+    g.lineTo(W2, sy + b*.45);
+    for (let x2 = W2; x2 > 0; x2 -= b*.6) g.quadraticCurveTo(x2 - b*.3, sy + b*(.45 + rnd()*.5), x2 - b*.6, sy + b*.45);
+    g.closePath(); g.fill();
+    const shade = g.createLinearGradient(0, sy - b*.6, 0, sy + b*.8);
+    shade.addColorStop(0, 'rgba(255,255,255,0)'); shade.addColorStop(1, 'rgba(160,185,210,.35)');
+    g.fillStyle = shade; g.fill();
+    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(rnd()*W2, fy + b + rnd()*(H2 - fy - b), 2, 2); }
+  }
+  return c;
+}
+function framedOf(ph) {
+  if (!ph.img.complete || !ph.img.naturalWidth) return null;
+  const key = JSON.stringify(ph.cfg);
+  if (!ph.framed || ph.framedKey !== key) { ph.framed = framePhoto(ph.img, ph.cfg); ph.framedKey = key; }
+  return ph.framed;
+}
+function drawFramed(x, y, w, h, fr, glow) {
+  ctx.globalCompositeOperation = 'lighter';
+  const gw = w*.3, a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0*glow*.7;
+  ctx.drawImage(GLOW_GOLD, x - gw, y - gw, w + gw*2, h + gw*2);
+  ctx.globalAlpha = a0;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(fr, x, y, w, h);
+}
+
+/* ---------------- render ---------------- */
+let last = performance.now();
+function frame(now) {
+  const t0 = performance.now();
+  const raw = now - last;
+  const dt = Math.min(.05, raw/1000); last = now;
+  const t = now/1000;
+  if (raw < 250 && document.visibilityState === 'visible') {
+    frameAvg += (raw - frameAvg) * .05;
+    slowFor = frameAvg > 22 ? slowFor + dt : 0;
+    if (slowFor > 1.5 && dprStep < DPR_STEPS.length - 1 && DPR > .8) { dprStep++; slowFor = 0; frameAvg = 16; resize(); }
+  }
+  zoom += (zoomT - zoom) * Math.min(1, dt*3.2);
+  const bT = zoomT > .15 ? 1 : 0;
+  burst += (bT - burst) * Math.min(1, dt*(bT ? 1.1 : 1.4));
+  if (Math.abs(bT - burst) < .002) burst = bT;
+  const spin = lerp(.22, .2, burst) * (1 - smooth(zoom,.6,1)*.5);
+  if (autoSpin && !drag) yaw += dt*spin;
+  yaw += yawV; yawV *= .93;
+
+  const close = smooth(zoom, .45, 1);
+  const cam = { D: lerp(lerp(1150, 1080, burst), 560, close), F: 1150, cx: W/2, cy: H*0.52,
+    yaw, c: Math.cos(yaw), s: Math.sin(yaw) };
+  const heartA = smooth(zoom, .72, .95);
+  const photoHide = focus ? 0 : smooth(zoom, .55, .85);   // last zoom level: only the heart
+  const openUp = smooth(zoom, .62, .98);
+
+  /* background layer */
+  bctx.globalCompositeOperation = 'source-over'; bctx.globalAlpha = 1;
+  if (!haloCache) {
+    haloCache = document.createElement('canvas'); haloCache.width = Math.ceil(W/4); haloCache.height = Math.ceil(H/4);
+    const hc = haloCache.getContext('2d'), w = haloCache.width, h = haloCache.height;
+    hc.fillStyle = '#030407'; hc.fillRect(0,0,w,h);
+    const halo = hc.createRadialGradient(w/2, h*.52, 0, w/2, h*.52, Math.max(w,h)*.55);
+    halo.addColorStop(0, 'rgba(90,60,30,.26)'); halo.addColorStop(1,'rgba(0,0,0,0)');
+    hc.fillStyle = halo; hc.fillRect(0,0,w,h);
+  }
+  bctx.drawImage(haloCache, 0, 0, W, H);
+  bctx.fillStyle = '#fff4dc';
+  for (const d of dust) {
+    const a = (d.s < .35 ? 1 : burst) * (.25 + .35*Math.sin(t*1.5 + d.p));
+    if (a <= .01) continue;
+    bctx.globalAlpha = a;
+    bctx.fillRect(((d.x + yaw*.01*d.r) % 1 + 1) % 1 * W, ((d.y + t*.006*d.r) % 1)*H, d.r, d.r);
+  }
+  if (burst < .98) {               // warm glow filling the cone
+    bctx.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 8; j++) {
+      const y = TOP + 60 + j/7*(BASE - TOP - 70);
+      const q = project(0, y, 0, cam); if (!q) continue;
+      const r = (coneR(y)*1.05 + 30) * q.k;
+      bctx.globalAlpha = .2 * (1 - burst) * (1 - openUp);
+      bctx.drawImage(j % 3 === 1 ? GLOW_RED : GLOW_GOLD, q.x - r, q.y - r*.75, r*2, r*1.5);
+    }
+    const core = project(0, 40, 0, cam);
+    if (core) {
+      const r = 130 * core.k;
+      bctx.globalAlpha = .45 * (1 - burst) * (.85 + .15*Math.sin(t*2));
+      bctx.drawImage(GLOW_GOLD, core.x - r, core.y - r, r*2, r*2);
+    }
+  }
+  bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over';
+
+  /* particles */
+  drawGL(cam, t, burst, openUp);
+
+  /* overlay layer */
+  ctx.clearRect(0, 0, W, H);
+  const list = [];
+  // a new group every full turn of the cloud
+  if (burst > .9 && !focus && groupCount() > 1 && Math.abs(yaw - yawAtGroup) >= Math.PI*2) setGroup(grp + (yaw > yawAtGroup ? 1 : -1), true);
+  for (let i = 0; i < photos.length; i++) {
+    const ph = photos[i]; if (ph.tx === undefined) continue;
+    const on = Math.floor(i / PER_GROUP) === grp || (focus && focus.i === i);
+    ph.ga += ((on ? 1 : 0) - ph.ga) * Math.min(1, dt*2.5);
+    if (ph.ga < .02) continue;
+    const lm = ease(smooth(burst, ph.d*.4, ph.d*.4 + .6));
+    const fl = lm * 14, sp = lerp(.15, 1, ease(ph.ga));       // a new group flies out from the centre
+    const p = project((lerp(ph.tx, ph.sx, lm) + Math.sin(t*.6 + ph.ph)*fl)*sp, (lerp(ph.ty, ph.sy, lm) + Math.cos(t*.5 + ph.ph)*fl)*sp, lerp(ph.tz, ph.sz, lm)*sp, cam);
+    if (!p) continue;
+    list.push({ ph, i, p, z: p.rz, lm });
+  }
+  const hp = project(0, 0, 0, cam);
+  if (hp && heartA > 0.01) list.push({ heart:true, p: hp, z: 0 });
+  list.sort((a, b) => b.z - a.z);
+
+  hits = []; heartHit = null; photoRects = [];
+  for (const o of list) {
+    const p = o.p;
+    const depth = clamp((SR - p.rz) / (2*SR), 0, 1);
+    if (o.ph) {
+      const ph = o.ph, fr = framedOf(ph);
+      if (!fr || (focus && focus.i === o.i)) continue;
+      const a = smooth(o.lm, .1, .7) * (.78 + .22*depth) * ph.ga * (1 - photoHide);
+      if (a < .02) continue;
+      const base = 96 * p.k;
+      const ar = fr.width / fr.height;
+      const w = ar >= 1 ? base : base*ar, h = ar >= 1 ? base/ar : base;
+      const x = p.x - w/2, y = p.y - h/2;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(p.x, p.y); ctx.rotate(Math.sin(t*.7 + ph.ph)*.12); ctx.translate(-p.x, -p.y);
+      drawFramed(x, y, w, h, fr, .5);
+      ctx.restore();
+      photoRects[o.i] = { x, y, w, h };
+      if (a > .3) hits.push({ i: o.i, x, y, w, h });
+    } else if (o.heart) {
+      const c = (t*1.15) % 1;
+      const beat = Math.exp(-Math.pow((c-.08)/.05,2)) + .6*Math.exp(-Math.pow((c-.28)/.06,2));
+      const s = 54 * p.k * (1 + beat*.12);
+      const cx = p.x, cy = p.y;                         // visual centre of the heart
+      const hy = cy + s*.36;                            // heartPath anchor so the shape is centred
+      // dark soft disc so the heart stands out from the glitter
+      ctx.globalCompositeOperation = 'source-over';
+      const vg = ctx.createRadialGradient(cx, cy, 0, cx, cy, s*3.2);
+      vg.addColorStop(0, 'rgba(10,0,4,.55)'); vg.addColorStop(1, 'rgba(10,0,4,0)');
+      ctx.globalAlpha = heartA; ctx.fillStyle = vg; ctx.fillRect(cx - s*3.2, cy - s*3.2, s*6.4, s*6.4);
+      // warm red glow, swelling with each beat
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = heartA * (.55 + beat*.45);
+      ctx.drawImage(GLOW_RED, cx - s*3, cy - s*3, s*6, s*6);
+      // heart-shaped ripples leaving on every beat
+      for (let k = 0; k < 2; k++) {
+        const ph = ((t*1.15) + k*.5) % 1, rs = s*(1 + ph*1.1);
+        ctx.globalAlpha = heartA * (1 - ph) * .5;
+        ctx.strokeStyle = '#ff8da1'; ctx.lineWidth = Math.max(1, s*.05*(1 - ph));
+        heartPath(ctx, cx, cy + rs*.36, rs); ctx.stroke();
+      }
+      // sparkles circling the heart
+      for (let k = 0; k < 8; k++) {
+        const an = t*.6 + k/8*Math.PI*2, rr = s*(1.45 + .12*Math.sin(t*2 + k));
+        const sx = cx + Math.cos(an)*rr, sy = cy + Math.sin(an)*rr*.85, ss = s*(.18 + .1*Math.sin(t*3 + k*1.7));
+        ctx.globalAlpha = heartA * (.55 + .45*Math.sin(t*3 + k));
+        ctx.drawImage(GLOW_GOLD, sx - ss, sy - ss, ss*2, ss*2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = heartA;
+      // body: glossy ruby gradient
+      const hg = ctx.createRadialGradient(cx - s*.35, cy - s*.4, s*.05, cx, cy, s*1.15);
+      hg.addColorStop(0, '#ffb3c1'); hg.addColorStop(.25, '#ff4d6d'); hg.addColorStop(.7, '#d90429'); hg.addColorStop(1, '#7a0016');
+      ctx.fillStyle = hg;
+      ctx.shadowColor = 'rgba(255,40,80,.8)'; ctx.shadowBlur = s*.5;
+      heartPath(ctx, cx, hy, s); ctx.fill();
+      ctx.shadowBlur = 0;
+      // thin bright rim
+      ctx.strokeStyle = 'rgba(255,200,210,.75)'; ctx.lineWidth = Math.max(1, s*.035);
+      heartPath(ctx, cx, hy, s); ctx.stroke();
+      // gloss highlights
+      ctx.globalAlpha = heartA * .7; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(cx - s*.42, cy - s*.2, s*.16, s*.08, -.75, 0, 7); ctx.fill();
+      ctx.globalAlpha = heartA * .45;
+      ctx.beginPath(); ctx.ellipse(cx - s*.22, cy - s*.33, s*.05, s*.035, 0, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+      if (heartA > .5) heartHit = { x: cx, y: cy, r: s*1.15 };
+    }
+  }
+
+  // star on top
+  const sp = project(0, lerp(TOP, TOP - 160, burst), 0, cam);
+  const starA = 1 - burst*.85;
+  if (sp && starA > .02) {
+    const r = 15 * sp.k;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (.6 + .2*Math.sin(t*2)) * starA;
+    ctx.drawImage(GLOW_GOLD, sp.x - r*4, sp.y - r*4, r*8, r*8);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = starA;
+    ctx.fillStyle = '#ffe3a0';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 ? r*.45 : r, an = -Math.PI/2 + i*Math.PI/5;
+      ctx.lineTo(sp.x + Math.cos(an)*rr, sp.y + Math.sin(an)*rr);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+
+  // falling snow
+  ctx.globalCompositeOperation = 'source-over';
+  for (const f of snow) {
+    f.y += f.v * dt * (1 + f.r*.3); if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
+    ctx.globalAlpha = .35 + f.r*.12;
+    ctx.drawImage(SNOW, (f.x + Math.sin(t*.6 + f.p)*.01) * W - f.r, f.y*H - f.r, f.r*2, f.r*2);
+  }
+  ctx.globalAlpha = 1;
+
+  // focused photo flies to the centre
+  if (focus) {
+    focus.f += (focus.ft - focus.f) * Math.min(1, dt*5);
+    const ph = photos[focus.i];
+    if (!ph || (focus.ft === 0 && focus.f < .02)) { focus = null; $('focusBar').classList.remove('show'); document.body.classList.remove('focusing'); }
+    else {
+      const e = ease(clamp(focus.f, 0, 1));
+      ctx.globalAlpha = .6 * e; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      const fr = framedOf(ph) || document.createElement('canvas');
+      const ar = fr.width / (fr.height || 1);
+      const th = Math.min(H*.7, W*.82/ar), tw = th*ar;
+      const from = focus.from;
+      const w = lerp(from.w, tw, e), h = lerp(from.h, th, e);
+      const cx = lerp(from.x + from.w/2, W/2, e), cy = lerp(from.y + from.h/2, H*.5, e);
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate((1 - e)*.25);
+      drawFramed(-w/2, -h/2, w, h, fr, .9);
+      ctx.restore();
+      focus.rect = { x: cx - w/2, y: cy - h/2, w, h };
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+
+  updateUI();
+  workAvg += (performance.now() - t0 - workAvg) * .05;
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- UI state ---------------- */
+let lastLevel = -1;
+const touchUI = () => matchMedia('(pointer: coarse)').matches;   // checked live: a laptop may switch modes
+function updateUI() {
+  updateGroupLabel(); updateBadge();
+  const lvl = zoomT < .2 ? 0 : zoomT < .75 ? 1 : 2;
+  if (lvl === lastLevel) return;
+  lastLevel = lvl;
+  document.querySelectorAll('#panel .dots i').forEach((d, i) => d.classList.toggle('on', i <= lvl));
+  $('hint').textContent = [
+    touchUI() ? 'Chụm hai ngón hoặc bấm ＋ để cây bung ra · vuốt để xoay' : 'Cuộn chuột / bấm ＋ để cây bung ra · kéo để xoay',
+    photos.length ? 'Bấm vào ảnh để xem to · phóng to thêm để thấy điều bí mật' : GIFT_ID ? 'Phóng to thêm nữa…' : 'Bấm 📷 ở góc để thêm ảnh · phóng to thêm nữa…',
+    'Chạm vào trái tim 💗'
+  ][lvl];
+  $('title').style.opacity = lvl === 2 ? .35 : 1;
+}
+let grpText = '';
+function updateGroupLabel() {
+  const n = groupCount();
+  const txt = n > 1 && burst > .5 ? `Ảnh ${grp*PER_GROUP + 1}–${Math.min(photos.length, (grp + 1)*PER_GROUP)} / ${photos.length} · vuốt ⇆ để đổi nhóm` : '';
+  if (txt !== grpText) { grpText = txt; $('grp').textContent = txt; $('grp').classList.toggle('show', !!txt); }
+}
+function setZoom(v) { zoomT = clamp(v, 0, 1); lastLevel = -1; }
+
+/* ---------------- input ---------------- */
+let drag = false, downX = 0, downY = 0, lastX = 0, moved = 0, downT = 0, yawDown = 0, pinched = false;
+const ptrs = new Map(); let pinch0 = 0, pinchZ = 0;
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (ptrs.size === 2) { const [a,b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x-b.x, a.y-b.y); pinchZ = zoomT; }
+  if (ptrs.size === 1) pinched = false;
+  drag = true; downX = lastX = e.clientX; downY = e.clientY; moved = 0; downT = performance.now(); yawDown = yaw;
+});
+cv.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (ptrs.size === 2) {
+    const [a,b] = [...ptrs.values()]; const d = Math.hypot(a.x-b.x, a.y-b.y);
+    setZoom(pinchZ + (d - pinch0)/300); moved = 99; pinched = true; return;
+  }
+  if (drag) {
+    if (focus) return;
+    const dx = e.clientX - lastX; lastX = e.clientX;
+    moved = Math.max(moved, Math.hypot(e.clientX-downX, e.clientY-downY));
+    yawV = dx * 0.004;
+  } else {
+    cv.classList.toggle('pointer', !focus && !!hitTest(e.clientX, e.clientY));
+  }
+});
+const up = e => {
+  ptrs.delete(e.pointerId);
+  // quick horizontal swipe while photos are out: left→right = next group, right→left = previous
+  const dx = e.clientX - downX, dy = e.clientY - downY;
+  if (drag && !focus && ptrs.size === 0 && !pinched && burst > .5 && groupCount() > 1 &&
+      performance.now() - downT < 500 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5) {
+    yaw = yawDown; yawV = 0;
+    setGroup(grp + (dx > 0 ? 1 : -1));
+    drag = false; return;
+  }
+  if (drag && moved < 6 && ptrs.size === 0) click(e.clientX, e.clientY);
+  if (ptrs.size === 0) drag = false;
+};
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); if (focus) return; setZoom(zoomT - e.deltaY*0.0009); }, { passive:false });
+addEventListener('keydown', e => {
+  if (document.querySelector('.overlay.show')) { if (e.key === 'Escape') closeAll(); return; }
+  if (focus) {
+    if (e.key === 'Escape') unfocus();
+    if (e.key === 'ArrowRight') focusStep(1);
+    if (e.key === 'ArrowLeft') focusStep(-1);
+    return;
+  }
+  if (e.key === '+' || e.key === '=') stepZoom(1);
+  if (e.key === '-') stepZoom(-1);
+  if (burst > .5 && e.key === 'ArrowRight') setGroup(grp + 1);
+  if (burst > .5 && e.key === 'ArrowLeft') setGroup(grp - 1);
+});
+
+function hitTest(x, y) {
+  if (heartHit && Math.hypot(x - heartHit.x, y - heartHit.y) < heartHit.r) return { heart:true };
+  for (let i = hits.length - 1; i >= 0; i--) {
+    const h = hits[i];
+    if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) return { photo: h.i };
+  }
+  return null;
+}
+function click(x, y) {
+  if (focus) {
+    const r = focus.rect;
+    if (!r || x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) unfocus();
+    return;
+  }
+  const h = hitTest(x, y);
+  if (!h) return;
+  if (h.heart) openLetter();
+  else focusPhoto(h.photo);
+}
+function focusPhoto(i) {
+  const r = photoRects[i] || { x: W/2 - 20, y: H/2 - 20, w: 40, h: 40 };
+  focus = { i, f: 0, ft: 1, from: r };
+  $('focusBar').classList.add('show'); document.body.classList.add('focusing');
+  $('fbCount').textContent = `${i + 1} / ${photos.length}`;
+}
+function unfocus() {
+  if (!focus) return;
+  focus.from = photoRects[focus.i] || focus.from;
+  focus.ft = 0;
+  $('focusBar').classList.remove('show'); document.body.classList.remove('focusing');
+}
+function focusStep(d) {
+  if (!focus || !photos.length) return;
+  const i = (focus.i + d + photos.length) % photos.length;
+  focus = { i, f: .55, ft: 1, from: focus.rect || focus.from };
+  $('fbCount').textContent = `${i + 1} / ${photos.length}`;
+  if (Math.floor(i / PER_GROUP) !== grp) setGroup(Math.floor(i / PER_GROUP), true);
+}
+function stepZoom(dir) {
+  const cur = zoomT;
+  const next = dir > 0 ? LEVELS.find(l => l > cur + .01) : [...LEVELS].reverse().find(l => l < cur - .01);
+  setZoom(next ?? (dir > 0 ? 1 : 0));
+}
+
+$('zin').onclick = () => stepZoom(1);
+$('zout').onclick = () => stepZoom(-1);
+$('spin').onclick = () => { autoSpin = !autoSpin; toast(autoSpin ? 'Đã bật tự xoay' : 'Đã tắt tự xoay'); };
+$('addPhoto').onclick = () => {
+  if (photos.length >= MAX_PHOTOS) { shake($('addPhoto')); return toast(`Đã đủ ${MAX_PHOTOS} ảnh – hãy gỡ bớt ảnh cũ trước`, true); }
+  openEditor(null);
+};
+let shownCount = -1;
+function updateBadge() { if (shownCount !== photos.length) { shownCount = photos.length; $('photoCount').textContent = photos.length; } }
+$('editMsg').onclick = () => { openLetter(); showStage('edit'); };
+$('fbPrev').onclick = () => focusStep(-1);
+$('fbNext').onclick = () => focusStep(1);
+$('fbClose').onclick = unfocus;
+$('fbEdit').onclick = () => { if (focus) openEditor(focus.i); };
+
+/* ---------------- photo editor ---------------- */
+const FRAME_SW = ['#C41E3A', '#800020', 'repeating-linear-gradient(45deg,#D2042D 0 4px,#fff 4px 8px)', '#FF2400', '#B22222'];
+$('edFrames').innerHTML = FRAMES.map((f, i) => `<button data-v="${i}"><i class="sw" style="background:${FRAME_SW[i]}"></i>${f}</button>`).join('');
+let edLoading = false, edCfg = null, edPh = null, edDraft = null, edIdxOf = -1, edSlack = { x: 0, y: 0 }, edRaf = 0;
+const edCv = $('edCanvas'), edG = edCv.getContext('2d');
+// empty frame shown until a photo is chosen
+const PLACEHOLDER = new Image();
+function drawPlaceholder() {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 900, 1200); gr.addColorStop(0, '#2a1418'); gr.addColorStop(1, '#14090c');
+  g.fillStyle = gr; g.fillRect(0, 0, 900, 1200);
+  g.setLineDash([26, 18]); g.lineWidth = 8; g.strokeStyle = 'rgba(243,211,138,.55)'; g.strokeRect(70, 70, 760, 1060);
+  g.fillStyle = '#f3d38a'; g.textAlign = 'center';
+  g.font = '300 260px "Plus Jakarta Sans","Segoe UI",sans-serif'; g.fillText('+', 450, 640);
+  g.font = '500 56px "Plus Jakarta Sans","Segoe UI",sans-serif'; g.fillText('Chạm để chọn ảnh', 450, 790);
+  PLACEHOLDER.src = c.toDataURL();
+}
+drawPlaceholder();
+document.fonts.load('500 56px "Plus Jakarta Sans"', 'Chạm để chọn ảnh').then(drawPlaceholder, () => {});
+PLACEHOLDER.addEventListener('load', () => renderEditor());
+const edImg = () => (edDraft && edDraft.img) || (edPh && edPh.img) || PLACEHOLDER;
+const edHasPhoto = () => !!((edDraft && edDraft.data) || edPh);
+// openEditor(null) = add a new photo; openEditor(i) = edit photo i
+function openEditor(i) {
+  edIdxOf = i == null ? -1 : i;
+  edPh = i == null ? null : photos[i];
+  edDraft = null;
+  edCfg = edPh ? { ...edPh.cfg } : defaultCfg(photos.length);
+  $('edTitle').textContent = edPh ? `Chỉnh ảnh ${i + 1}/${photos.length}` : `Thêm ảnh ${photos.length + 1}/${MAX_PHOTOS}`;
+  $('edSave').textContent = 'Lưu';
+  updatePickLabel();
+  if (edPh && !edPh.img.complete) edPh.img.addEventListener('load', renderEditor, { once: true });
+  $('editor').classList.add('show');
+  renderEditor();
+}
+function updatePickLabel() { $('edPick').textContent = edHasPhoto() ? '🖼 Đổi ảnh khác' : '🖼 Chọn ảnh'; }
+$('edPick').onclick = () => $('edFile').click();
+edCv.addEventListener('click', () => { if (!edHasPhoto()) $('edFile').click(); });
+$('edFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  edLoading = true; $('edPick').textContent = '⏳ Đang tải ảnh…';
+  try {
+    const data = await shrink(f);
+    const img = new Image(); img.onload = () => renderEditor(); img.src = data;
+    edDraft = { data, img };
+    if (edCfg) { edCfg.zoom = 1; edCfg.px = 0; edCfg.py = 0; }
+    renderEditor();
+  } catch { toast('Không đọc được ảnh này, hãy chọn ảnh khác', true); }
+  edLoading = false; updatePickLabel();
+};
+function renderEditor() {
+  if (!edCfg) return;
+  cancelAnimationFrame(edRaf);
+  edRaf = requestAnimationFrame(() => {
+    const im = edImg(); if (!im.naturalWidth) return;
+    const c = framePhoto(im, edCfg, 700);
+    edSlack = lastSlack;
+    if (edCv.width !== c.width || edCv.height !== c.height) { edCv.width = c.width; edCv.height = c.height; }
+    edG.clearRect(0, 0, edCv.width, edCv.height);
+    edG.drawImage(c, 0, 0);
+    // rule-of-thirds grid (like a phone camera) while zooming / dragging
+    const ga = edPtr.size ? 1 : clamp((gridUntil - performance.now()) / 250, 0, 1);
+    if (ga > 0) {
+      const { ix, iy, iw, ih } = edSlack, lw = Math.max(1.5, c.width/350);
+      edG.save(); edG.globalAlpha = ga;
+      edG.strokeStyle = 'rgba(0,0,0,.35)'; edG.lineWidth = lw*2.2;
+      const lines = () => { edG.beginPath();
+        for (let k = 1; k < 3; k++) { edG.moveTo(ix + iw*k/3, iy); edG.lineTo(ix + iw*k/3, iy + ih); edG.moveTo(ix, iy + ih*k/3); edG.lineTo(ix + iw, iy + ih*k/3); }
+        edG.rect(ix, iy, iw, ih); edG.stroke(); };
+      lines(); edG.strokeStyle = 'rgba(255,255,255,.85)'; edG.lineWidth = lw; lines();
+      edG.restore();
+    }
+  });
+  for (const [id, key] of [['edFrames', 'style'], ['edOrient', 'orient'], ['edRatio', 'ratio']])
+    $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', String(edCfg[key]) === b.dataset.v));
+}
+let gridUntil = 0, gridTimer = 0;
+function showGrid() {
+  gridUntil = performance.now() + 900;
+  clearTimeout(gridTimer); gridTimer = setTimeout(renderEditor, 920);   // redraw once more to hide it
+}
+for (const [id, key] of [['edFrames', 'style'], ['edOrient', 'orient'], ['edRatio', 'ratio']])
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    edCfg[key] = key === 'style' ? +b.dataset.v : b.dataset.v;
+    if (key !== 'style') { edCfg.px = 0; edCfg.py = 0; }
+    renderEditor();
+  });
+const setEdZoom = z => { edCfg.zoom = clamp(+z, 1, 4); showGrid(); renderEditor(); };
+$('edReset').onclick = () => {          // frame, orientation, ratio, zoom and position back to default (the photo stays)
+  edCfg = { ...defaultCfg(0) }; renderEditor();
+  toast('Đã đặt lại mặc định – bấm Lưu để áp dụng');
+};
+edCv.addEventListener('wheel', e => { e.preventDefault(); setEdZoom(edCfg.zoom * Math.exp(-e.deltaY*.0015)); }, { passive: false });
+edCv.addEventListener('pointerdown', () => { showGrid(); renderEditor(); });
+const edPtr = new Map(); let edPinch = 0, edPinchZ = 1;
+edCv.addEventListener('pointerdown', e => {
+  try { edCv.setPointerCapture(e.pointerId); } catch {} edPtr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (edPtr.size === 2) { const [a, b] = [...edPtr.values()]; edPinch = Math.hypot(a.x - b.x, a.y - b.y); edPinchZ = edCfg.zoom; }
+});
+edCv.addEventListener('pointermove', e => {
+  const prev = edPtr.get(e.pointerId); if (!prev) return;
+  edPtr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (edPtr.size === 2) { const [a, b] = [...edPtr.values()]; setEdZoom(edPinchZ * Math.hypot(a.x - b.x, a.y - b.y) / (edPinch || 1)); return; }
+  const sc = edCv.clientWidth / edCv.width;               // screen px per canvas px
+  if (edSlack.x > 1) edCfg.px = clamp(edCfg.px + (e.clientX - prev.x)/sc * 2/edSlack.x, -1, 1);
+  if (edSlack.y > 1) edCfg.py = clamp(edCfg.py + (e.clientY - prev.y)/sc * 2/edSlack.y, -1, 1);
+  showGrid(); renderEditor();
+});
+const edUp = e => { edPtr.delete(e.pointerId); showGrid(); renderEditor(); };
+edCv.addEventListener('pointerup', edUp); edCv.addEventListener('pointercancel', edUp);
+function closeEditor() { $('editor').classList.remove('show'); edPh = null; edCfg = null; edDraft = null; }
+function backToTree() { if (focus) { focus = null; $('focusBar').classList.remove('show'); document.body.classList.remove('focusing'); } setZoom(0); }
+$('edSave').onclick = async () => {
+  if (edLoading) return toast('Ảnh đang tải, chờ một chút rồi bấm Lưu nhé');
+  if (!edHasPhoto()) {                                   // nothing chosen yet: refuse to save
+    shake($('edCanvas')); shake($('edPick'));
+    return toast('Bạn chưa chọn ảnh – bấm "🖼 Chọn ảnh" trước khi lưu', true);
+  }
+  if (!edPh) {                                           // new photo
+    if (photos.length >= MAX_PHOTOS) { closeEditor(); return toast(`Đã đủ ${MAX_PHOTOS} ảnh`, true); }
+    await savePhoto(edDraft.data, { ...edCfg });
+    setGroup(Math.floor((photos.length - 1) / PER_GROUP), true);
+    closeEditor(); backToTree();
+    toast(`Đã thêm ảnh ${photos.length}/${MAX_PHOTOS} ✨`);
+  } else {                                               // existing photo (maybe replaced)
+    if (edDraft) { edPh.data = edDraft.data; edPh.img = edDraft.img; edPh.framed = null; }
+    edPh.cfg = { ...edCfg }; saveCfg(edPh);
+    closeEditor(); backToTree();
+    toast('Đã lưu ảnh ✨');
+  }
+};
+$('edSkip').onclick = closeEditor;
+$('fbDel').onclick = () => {
+  if (!focus || !confirm('Gỡ ảnh này?')) return;
+  const i = focus.i; focus = null; $('focusBar').classList.remove('show'); document.body.classList.remove('focusing');
+  deletePhoto(i);
+};
+
+/* ---------------- overlays ---------------- */
+function closeAll() { document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show')); closeFontPop(); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeAll);
+document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) closeAll(); }));
+
+// letter
+const LINES = { title: ['fTitle', 'Tiêu đề thư'], teaser: ['fTeaser', 'Câu mở đầu'], name: ['fName', 'Tên người nhận'],
+                body: ['fBody', 'Nội dung'], sign: ['fSign', 'Lời ký'] };
+const DEFAULT = {
+  fonts: { name: '', teaser: '', title: '', body: '', sign: '' },
+  sizes: { name: null, teaser: null, title: null, body: null, sign: null },
+  colors: { name: '', teaser: '', title: '', body: '', sign: '' },
+  name: 'Người thương',
+  teaser: 'Open it and find out.',
+  title: 'Merry Christmas',
+  body: 'Giáng Sinh này, cảm ơn vì đã luôn ở đây.\nMỗi bức ảnh trên cây thông là một kỷ niệm mà mình muốn giữ mãi.\n\nChúc cậu một mùa Noel thật ấm áp, bình an và luôn mỉm cười như thế này nhé.',
+  sign: 'Mãi thương ♥'
+};
+const loadMsg = () => { if (GIFT_ID) return { ...DEFAULT }; try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem('noel-letter') || '{}') }; } catch { return { ...DEFAULT }; } };
+let msg = loadMsg();
+msg.fonts = { ...DEFAULT.fonts, ...(msg.fonts || {}) };
+msg.sizes = { ...DEFAULT.sizes, ...(msg.sizes || {}) };
+msg.colors = { ...DEFAULT.colors, ...(msg.colors || {}) };
+if (msg.font) { for (const k in msg.fonts) msg.fonts[k] = msg.fonts[k] || msg.font; delete msg.font; }   // older single-font setting
+function fillLetter() {
+  $('tTeaser').textContent = msg.teaser;
+  $('tFor').textContent = `It's all for you, ${msg.name}!`;
+  $('mTitle').textContent = msg.title;
+  $('mTo').textContent = `Gửi ${msg.name},`;
+  $('mBody').textContent = msg.body;
+  $('mSign').textContent = msg.sign;
+  applyLetterFonts(msg.fonts);
+}
+// each line of the letter can use its own font, size and colour
+const LINE_ELS = { teaser: ['tTeaser'], name: ['tFor', 'mTo'], title: ['mTitle'], body: ['mBody'], sign: ['mSign'] };
+function applyLetterFonts(fonts) {
+  for (const k in LINE_ELS) {
+    const f = fonts[k];
+    if (f) loadFullFont(f);
+    for (const id of LINE_ELS[k]) {
+      const el = $(id);
+      el.style.fontFamily = f ? fam(f) : '';
+      el.style.fontSize = msg.sizes[k] ? msg.sizes[k] + 'pt' : '';
+      el.style.color = msg.colors[k] || '';
+    }
+  }
+}
+function showStage(s) {
+  $('stEnv').classList.toggle('hidden', s !== 'env');
+  $('stMsg').classList.toggle('hidden', s !== 'msg');
+  $('stEdit').classList.toggle('hidden', s !== 'edit');
+  if (s === 'msg') { $('stMsg').classList.remove('reveal'); void $('stMsg').offsetWidth; $('stMsg').classList.add('reveal'); }
+  if (s === 'edit') { $('fName').value = msg.name; $('fTeaser').value = msg.teaser; $('fTitle').value = msg.title; $('fBody').value = msg.body; $('fSign').value = msg.sign;
+    edFonts = { ...msg.fonts }; edSizes = { ...msg.sizes }; edColors = { ...msg.colors }; showLineFonts(); }
+}
+function openLetter() {
+  fillLetter(); $('env').classList.remove('open'); showStage('env');
+  $('letter').classList.add('show');
+}
+$('openEnv').onclick = () => { $('env').classList.add('open'); setTimeout(() => showStage('msg'), 1500); };
+$('toEdit').onclick = () => showStage('edit');
+$('cancelEdit').onclick = () => { closeFontPop(); showStage('msg'); };
+$('resetEdit').onclick = () => {          // whole letter back to the original text and style (saved only on Lưu)
+  closeFontPop();
+  $('fName').value = DEFAULT.name; $('fTeaser').value = DEFAULT.teaser; $('fTitle').value = DEFAULT.title;
+  $('fBody').value = DEFAULT.body; $('fSign').value = DEFAULT.sign;
+  edFonts = { ...DEFAULT.fonts }; edSizes = { ...DEFAULT.sizes }; edColors = { ...DEFAULT.colors };
+  document.querySelectorAll('.form .bad').forEach(el => el.classList.remove('bad'));
+  showLineFonts();
+  toast('Đã đặt lại lá thư mặc định – bấm Lưu để áp dụng');
+};
+$('saveEdit').onclick = () => {
+  const need = [['fName', 'tên người nhận'], ['fBody', 'nội dung thư']];
+  const empty = need.filter(([id]) => !$(id).value.trim());
+  document.querySelectorAll('.form .bad').forEach(el => el.classList.remove('bad'));
+  if (empty.length) {
+    empty.forEach(([id]) => { $(id).classList.add('bad'); shake($(id)); });
+    $(empty[0][0]).focus();
+    return toast('Bạn chưa nhập ' + empty.map(e => e[1]).join(' và '), true);
+  }
+  closeFontPop();
+  msg = { fonts: { ...edFonts }, sizes: { ...edSizes }, colors: { ...edColors }, name: $('fName').value.trim(), teaser: $('fTeaser').value.trim(), title: $('fTitle').value.trim(),
+          body: $('fBody').value, sign: $('fSign').value.trim() };
+  try { localStorage.setItem('noel-letter', JSON.stringify(msg)); } catch {}
+  fillLetter(); closeAll(); backToTree(); toast('Đã lưu thông điệp 💌');
+};
+['fName', 'fBody'].forEach(id => $(id).addEventListener('input', () => $(id).classList.remove('bad')));
+
+/* ---------------- text style controls (size like Word, colour picker) ---------------- */
+const WORD_SIZES = Array.from({ length: 72 }, (_, i) => i + 1);      // dropdown shows whole numbers; .5 can be typed
+const XMAS_COLORS = [
+  ['#C41E3A', 'Đỏ Noel'], ['#8B0000', 'Đỏ thẫm'], ['#800020', 'Đỏ rượu vang'], ['#FF6B81', 'Hồng kẹo'],
+  ['#165B33', 'Xanh lá thông'], ['#2E8B57', 'Xanh tầm gửi'], ['#0F1C3F', 'Xanh đêm'], ['#D4AF37', 'Vàng kim'],
+  ['#F3D38A', 'Vàng champagne'], ['#C0C0C0', 'Bạc'], ['#FFFFFF', 'Trắng tuyết'], ['#F6EFE2', 'Kem'],
+  ['#7B3F00', 'Nâu quế'], ['#3B2A2A', 'Nâu socola'],
+];
+const parseSize = v => { const n = Number(String(v).trim().replace(',', '.')); return isFinite(n) && n >= .5 && n <= 400 && Number.isInteger(n*2) ? n : null; };
+// builds "Cỡ chữ [12 pt ▾]" + "Màu chữ ●●● 🎨" inside root; api: { size(), setSize(v), color(), setColor(v), defColor }
+function styleControls(root, api) {
+  root.innerHTML = `<div class="sc">
+    <div><label>Cỡ chữ</label><span class="combo"><input class="szIn" inputmode="decimal" placeholder="Tự động"><span class="unit">pt</span>
+      <button type="button" class="dd" title="Chọn cỡ chữ">▾</button><div class="opts">${WORD_SIZES.map(z => `<button type="button" data-z="${z}">${z}</button>`).join('')}</div></span></div>
+    <div><label>Màu chữ</label><div class="pal">
+      ${XMAS_COLORS.map(([c, n]) => `<button type="button" class="c" data-c="${c}" title="${n}" style="background:${c}"></button>`).join('')}
+      <label class="pick" title="Chọn màu khác"><input type="color" class="cpick"></label>
+      <button type="button" class="rst">Mặc định</button><span class="cur"></span></div></div></div>`;
+  const combo = root.querySelector('.combo'), inp = root.querySelector('.szIn');
+  const refresh = () => {
+    const z = api.size(), c = api.color();
+    inp.value = z ?? ''; combo.classList.remove('bad');
+    root.querySelectorAll('.opts button').forEach(b => b.classList.toggle('on', +b.dataset.z === z));
+    const known = XMAS_COLORS.some(x => x[0].toLowerCase() === (c || '').toLowerCase());
+    root.querySelectorAll('.pal .c').forEach(b => b.classList.toggle('on', !!c && b.dataset.c.toLowerCase() === c.toLowerCase()));
+    root.querySelector('.pick').classList.toggle('on', !!c && !known);
+    root.querySelector('.cpick').value = c || api.defColor || '#3b2a2a';
+    root.querySelector('.cur').textContent = c ? c.toUpperCase() : 'mặc định';
+  };
+  const commit = () => {
+    if (inp.value.trim() === '') { api.setSize(null); return refresh(); }
+    const z = parseSize(inp.value);
+    if (z == null) { combo.classList.add('bad'); shake(combo); toast('Cỡ chữ là số nguyên hoặc lẻ .5 (từ 0.5 đến 400), ví dụ 10 hoặc 10.5', true); return; }
+    api.setSize(z); refresh();
+  };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); combo.classList.remove('open'); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {          // step through the Word list like Ctrl+] / Ctrl+[
+      e.preventDefault();
+      const cur = parseSize(inp.value) ?? 12, up = e.key === 'ArrowUp';
+      const next = up ? Math.floor(cur) + 1 : Math.max(.5, Math.ceil(cur) - 1);
+      inp.value = next; commit();
+    }
+  });
+  inp.addEventListener('change', commit);
+  root.querySelector('.dd').onclick = () => { combo.classList.toggle('open'); const on = root.querySelector('.opts .on'); if (on) on.scrollIntoView({ block: 'nearest' }); };
+  root.querySelector('.opts').onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; inp.value = b.dataset.z; commit(); combo.classList.remove('open'); };
+  document.addEventListener('pointerdown', e => { if (!combo.contains(e.target)) combo.classList.remove('open'); });
+  root.querySelector('.pal').onclick = e => {
+    const b = e.target.closest('.c'); if (b) { api.setColor(b.dataset.c); refresh(); }
+    if (e.target.closest('.rst')) { api.setColor(''); refresh(); }
+  };
+  root.querySelector('.cpick').addEventListener('input', e => { api.setColor(e.target.value); refresh(); });
+  refresh();
+  return { refresh };
+}
+
+/* ---------------- title text & fonts ---------------- */
+// free Google Fonts, bundled locally in fonts/fonts.css (fonts you upload appear under "Font của bạn")
+const FONT_LIST = {
+  serif: [
+    ['Cinzel',1],['Cormorant SC',1],['Bodoni Moda',1],['Playfair Display',1],
+    ['Cormorant Garamond',1],['Prata',1],['Italiana',1],['DM Serif Display',1],['Gilda Display',1],['Marcellus',1],['Vidaloka',1],
+    ['Bellefair',1],['Noto Serif Display',1],['Libre Bodoni',1],['Forum',1],['Oranienbaum',1],['EB Garamond',1],
+    ['Cardo',1],['Crimson Pro',1],['Cormorant',1],['Spectral',1],['Alegreya',1],['Sorts Mill Goudy',1],['IM Fell English',1],
+    ['Old Standard TT',1],['Libre Baskerville',1],['Goudy Bookletter 1911',1],['Lora',1],['Unna',1],['Gentium Plus',1],
+  ],
+  script: [
+    
+    ['Monsieur La Doulaise',1],['Herr Von Muellerhoff',1],
+    ['Pinyon Script',1],['Great Vibes',1],['Alex Brush',1],
+    ['Ballet',1],['Mr De Haviland',1],
+    ['Allura',1],['Sacramento',1],['Dancing Script',1],['Parisienne',1],['Italianno',1],['Tangerine',1],['Mrs Saint Delafield',1],
+    ['Qwigley',1],['Arizonia',1],
+  ],
+};
+const GOOGLE = new Set([...FONT_LIST.serif, ...FONT_LIST.script].filter(f => f[1]).map(f => f[0]));
+const SCRIPT = new Set(FONT_LIST.script.map(f => f[0]));
+const fam = n => `"${n}", Georgia, serif`;
+const gUrl = n => n.replace(/ /g, '+');
+const fullLoaded = new Set();
+// fonts are bundled in fonts/fonts.css (works offline); this just makes sure a face is ready
+const familyCss = new Set();
+function loadFullFont(name) {
+  if (!GOOGLE.has(name)) return Promise.resolve();
+  if (GIFT_ID && !familyCss.has(name)) {     // gift view: fetch only this family's file
+    familyCss.add(name);
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = 'fonts/f/' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.css';
+    document.head.appendChild(l);
+    return new Promise(res => { l.onload = () => document.fonts.load(`40px "${name}"`, 'Merry Christmas Hương Trà').then(res, res); l.onerror = res; });
+  }
+  return document.fonts.load(`40px "${name}"`, 'Merry Christmas Hương Trà').then(() => {}, () => {});
+}
+function loadPreviews() {}
+const measureCtx = document.createElement('canvas').getContext('2d');
+function installed(name) {                        // is a local / uploaded font really present?
+  if (uploaded.has(name)) return true;
+  const probe = 'Merry Christmas wwmmlli 0123';
+  return ['monospace', 'serif'].some(base => {
+    measureCtx.font = `40px ${base}`; const a = measureCtx.measureText(probe).width;
+    measureCtx.font = `40px "${name}", ${base}`; return measureCtx.measureText(probe).width !== a;
+  });
+}
+const uploaded = new Set();
+function registerFont(name, buf) {
+  try { const f = new FontFace(name, buf); document.fonts.add(f); uploaded.add(name); return f.load(); } catch { return Promise.reject(); }
+}
+dbReady.then(() => {
+  if (!db || GIFT_ID || !db.objectStoreNames.contains('fonts')) return;
+  const rq = db.transaction('fonts', 'readonly').objectStore('fonts').getAll();
+  rq.onsuccess = () => Promise.all(rq.result.map(r => registerFont(r.name, r.data).catch(() => {}))).then(() => { applyTitle(titleCfg); });
+});
+
+const TITLE_DEFAULT = { text: 'MERRY CHRISTMAS', font: 'Georgia', size: 24, pt: true, spacing: .32, color: '#f6efe2', letter: false };
+let titleCfg = { ...TITLE_DEFAULT };
+if (!GIFT_ID) try { titleCfg = { ...TITLE_DEFAULT, ...JSON.parse(localStorage.getItem('noel-title') || '{}') }; } catch {}
+if (!titleCfg.pt) { titleCfg.size = Math.round(titleCfg.size*.75*2)/2; titleCfg.pt = true; }   // older px setting
+function styleTitle(el, c) {
+  el.textContent = c.text;
+  el.style.fontFamily = c.font === 'Georgia' ? 'Georgia,"Times New Roman",serif' : fam(c.font);
+  el.style.fontSize = `min(${c.size}pt, ${(c.size*0.213).toFixed(1)}vw)`;
+  el.style.letterSpacing = c.spacing + 'em';
+  el.style.color = c.color;
+}
+// keep the title on one line: shrink it until it fits the screen
+function fitTitle() {
+  const el = $('title'); el.style.whiteSpace = 'nowrap';
+  styleTitle(el, titleCfg);
+  let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+  while (el.scrollWidth > innerWidth*.92 && fs > 12 && n++ < 40) { fs *= .93; el.style.fontSize = fs + 'px'; }
+}
+addEventListener('resize', () => fitTitle());
+function applyTitle(c) {
+  loadFullFont(c.font).then(fitTitle);
+  styleTitle($('title'), c); fitTitle();
+}
+applyTitle(titleCfg);
+
+let tyCfg = null, tyTab = 'serif';
+function openTypo() {
+  tyCfg = { ...titleCfg };
+  loadPreviews(tyCfg.text);
+  $('tyText').value = tyCfg.text; $('tyText').classList.remove('bad');
+  $('tySpace').value = tyCfg.spacing; tyCtl.refresh(); $('tyLetter').checked = Object.values(msg.fonts).every(f => f && f === tyCfg.font);
+  tyTab = SCRIPT.has(tyCfg.font) ? 'script' : uploaded.has(tyCfg.font) && !GOOGLE.has(tyCfg.font) && !FONT_LIST.serif.some(f => f[0] === tyCfg.font) ? 'mine' : 'serif';
+  renderTypo(); $('typo').classList.add('show');
+}
+function renderTypo() {
+  styleTitle($('tyPreview'), tyCfg);
+  document.querySelectorAll('#tyTabs [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === tyTab));
+  const list = tyTab === 'mine' ? [...uploaded].map(n => [n, 0]) : FONT_LIST[tyTab];
+  const sample = (tyCfg.text || 'Merry Christmas').slice(0, 22);
+  $('tyGrid').innerHTML = (tyTab === 'serif' ? `<button data-f="Georgia" class="${tyCfg.font === 'Georgia' ? 'on' : ''}"><span class="fs" style="font-family:Georgia,serif">${escapeHtml(sample)}</span><span class="fn">Georgia (mặc định)</span></button>` : '') +
+    (list.length ? list.map(([n, g]) => {
+      const ok = g || installed(n);
+      return `<button data-f="${n}" class="${tyCfg.font === n ? 'on' : ''} ${ok ? '' : 'off'}"><span class="fs" style='font-family:${fam(n)}'>${escapeHtml(sample)}</span><span class="fn">${n}</span>${ok ? '' : '<span class="tag">chưa có</span>'}</button>`;
+    }).join('') : `<div class="note">Chưa có font nào. Bấm “📁 Tải font từ máy” để thêm font bạn đã mua/tải về.</div>`);
+}
+const tyCtl = styleControls($('tyStyle'), {
+  size: () => tyCfg ? tyCfg.size : null, setSize: z => { tyCfg.size = z ?? TITLE_DEFAULT.size; styleTitle($('tyPreview'), tyCfg); },
+  color: () => tyCfg ? tyCfg.color : '', setColor: c => { tyCfg.color = c || TITLE_DEFAULT.color; styleTitle($('tyPreview'), tyCfg); },
+  defColor: TITLE_DEFAULT.color });
+const escapeHtml = t => t.replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+$('tyTabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; tyTab = b.dataset.v; renderTypo(); });
+$('tyGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  const n = b.dataset.f;
+  if (b.classList.contains('off')) { shake(b); return toast(`“${n}” chưa có trên máy – hãy cài font hoặc tải file font lên`, true); }
+  const wasScript = SCRIPT.has(tyCfg.font);
+  tyCfg.font = n;
+  // sensible defaults when switching between caps serif and flowing script
+  if (SCRIPT.has(n) && !wasScript) { tyCfg.spacing = .02; tyCfg.size = Math.max(tyCfg.size, 36); }
+  if (!SCRIPT.has(n) && wasScript) { tyCfg.spacing = .25; tyCfg.size = Math.min(tyCfg.size, 28); }
+  $('tySpace').value = tyCfg.spacing; tyCtl.refresh();
+  loadFullFont(n).then(() => {
+    styleTitle($('tyPreview'), tyCfg);
+    if (GOOGLE.has(n) && !installed(n)) toast(`Chưa tải được font “${n}”`, true);
+  });
+  renderTypo();
+});
+$('tyText').addEventListener('input', e => { tyCfg.text = e.target.value; e.target.classList.remove('bad'); styleTitle($('tyPreview'), tyCfg);
+  document.querySelectorAll('#tyGrid .fs').forEach(el => el.textContent = (tyCfg.text || 'Merry Christmas').slice(0, 22)); });
+$('tySpace').oninput = e => { tyCfg.spacing = +e.target.value; styleTitle($('tyPreview'), tyCfg); };
+$('tyLetter').onchange = e => { tyCfg.letter = e.target.checked; };
+$('fontUp').onclick = () => $('fontFile').click();
+$('fontFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (f.size > 8*1024*1024) return toast('File font quá lớn (tối đa 8 MB)', true);
+  // name the font after the file, matching a catalogue name when possible (e.g. "Mozart Script.otf")
+  const base = f.name.replace(/\.(ttf|otf|woff2?)$/i, '').replace(/[-_]+/g, ' ').replace(/\s*(regular|normal)$/i, '').trim();
+  const all = [...FONT_LIST.serif, ...FONT_LIST.script].map(x => x[0]);
+  const name = all.find(n => n.toLowerCase() === base.toLowerCase()) || base;
+  try {
+    const buf = await f.arrayBuffer();
+    await registerFont(name, buf);
+    if (db && db.objectStoreNames.contains('fonts')) db.transaction('fonts', 'readwrite').objectStore('fonts').put({ name, data: buf });
+    tyCfg.font = name; tyTab = SCRIPT.has(name) ? 'script' : all.includes(name) ? 'serif' : 'mine';
+    renderTypo(); toast(`Đã thêm font “${name}” ✨`);
+  } catch { toast('Không đọc được file font này', true); }
+};
+$('tyCancel').onclick = () => { $('typo').classList.remove('show'); };
+$('tyReset').onclick = () => {
+  tyCfg = { ...TITLE_DEFAULT };
+  $('tyText').value = tyCfg.text; $('tyText').classList.remove('bad');
+  $('tySpace').value = tyCfg.spacing; $('tyLetter').checked = false; tyTab = 'serif';
+  renderTypo(); tyCtl.refresh();
+  toast('Đã đặt lại tiêu đề mặc định – bấm Lưu để áp dụng');
+};
+$('tySave').onclick = () => {
+  const text = $('tyText').value.trim();
+  if (!text) { $('tyText').classList.add('bad'); shake($('tyText')); $('tyText').focus(); return toast('Bạn chưa nhập chữ tiêu đề', true); }
+  tyCfg.text = text;
+  titleCfg = { ...tyCfg };
+  try { localStorage.setItem('noel-title', JSON.stringify(titleCfg)); } catch {}
+  applyTitle(titleCfg);
+  if (tyCfg.letter) {                      // "use for the letter too"
+    const f = tyCfg.font === 'Georgia' ? '' : tyCfg.font;
+    for (const k in msg.fonts) msg.fonts[k] = f;
+    try { localStorage.setItem('noel-letter', JSON.stringify(msg)); } catch {}
+    applyLetterFonts(msg.fonts);
+  }
+  $('typo').classList.remove('show'); backToTree();
+  toast('Đã lưu chữ tiêu đề ✨');
+};
+$('editTitle').onclick = openTypo;
+
+// ---- per-line fonts in the letter editor: an "Aa" button at the right of every field ----
+let edFonts = { ...msg.fonts }, edSizes = { ...msg.sizes }, edColors = { ...msg.colors }, popKey = null;
+for (const k in LINES) {
+  const el = $(LINES[k][0]);
+  const wrap = document.createElement('div'); wrap.className = 'inwrap';
+  el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'fbtn'; b.textContent = 'Aa'; b.dataset.k = k;
+  b.title = 'Font, cỡ chữ, màu cho dòng này';
+  wrap.appendChild(b);
+  b.onclick = e => { e.stopPropagation(); popKey === k ? closeFontPop() : openFontPop(k, b); };
+}
+function showLineFonts() {                       // the fields themselves show the chosen font
+  for (const k in LINES) {
+    const f = edFonts[k], el = $(LINES[k][0]);
+    if (f) loadFullFont(f);
+    el.style.fontFamily = f ? fam(f) : '';
+    el.style.fontSize = edSizes[k] ? edSizes[k] + 'pt' : '';
+    el.style.color = edColors[k] || '';
+    document.querySelector(`.fbtn[data-k="${k}"]`).classList.toggle('set', !!(f || edSizes[k] || edColors[k]));
+  }
+}
+function fontItems(cur) {
+  const it = (n, label) => `<button class="it ${cur === n ? 'on' : ''}" data-f="${n}"><span class="sm" style='font-family:${n ? fam(n) : '"Noto Serif","Times New Roman",serif'}'>Merry Christmas</span><span class="nm">${label || n}</span></button>`;
+  return it('', 'Mặc định') +
+    `<div class="grp">SERIF</div>` + FONT_LIST.serif.map(f => it(f[0])).join('') +
+    `<div class="grp">SCRIPT / THƯ PHÁP</div>` + FONT_LIST.script.map(f => it(f[0])).join('');
+}
+function openFontPop(k, btn) {
+  loadPreviews('');
+  popKey = k;
+  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === btn));
+  $('fpopTitle').textContent = 'Kiểu chữ · ' + LINES[k][1];
+  const same = o => { const v = Object.values(o); return v.every(x => x === v[0]); };
+  $('fpopAll').checked = same(edFonts) && same(edSizes) && same(edColors) && !!(edFonts[k] || edSizes[k] || edColors[k]);
+  lineCtl.refresh();
+  $('fpopList').innerHTML = fontItems(edFonts[k]);
+  const pop = $('fpop'); pop.classList.add('show');
+  // never cover the line being previewed: open below or above it, whichever has more room
+  const r = btn.parentNode.getBoundingClientRect(), w = pop.offsetWidth;
+  const below = innerHeight - r.bottom - 14, above = r.top - 14, room = Math.max(below, above);
+  const chrome = pop.offsetHeight - $('fpopList').offsetHeight;
+  $('fpopList').style.maxHeight = Math.max(110, Math.min(280, room - chrome)) + 'px';
+  const h = pop.offsetHeight;
+  const y = below >= above ? r.bottom + 6 : Math.max(8, r.top - h - 6);
+  pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; pop.style.top = y + 'px';
+  const on = $('fpopList').querySelector('.it.on'); if (on) on.scrollIntoView({ block: 'center' });
+}
+function closeFontPop() {
+  popKey = null; $('fpop').classList.remove('show');
+  document.querySelectorAll('.fbtn').forEach(x => x.classList.remove('on'));
+}
+function setLineFont(f) {
+  if ($('fpopAll').checked) for (const k in edFonts) edFonts[k] = f;    // keep every line in sync
+  else edFonts[popKey] = f;
+  showLineFonts();
+  $('fpopList').querySelectorAll('.it').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  if (SCRIPT.has(f)) toast('Font Script có thể không hiển thị đủ dấu tiếng Việt');
+}
+$('fpopList').addEventListener('click', e => { const b = e.target.closest('.it'); if (b) setLineFont(b.dataset.f); });
+$('fpopAll').onchange = e => {             // ticking syncs the whole letter to this line's style
+  if (!e.target.checked || !popKey) return;
+  const k0 = popKey;
+  for (const k in edFonts) { edFonts[k] = edFonts[k0]; edSizes[k] = edSizes[k0]; edColors[k] = edColors[k0]; }
+  showLineFonts();
+};
+const lineCtl = styleControls($('fpopStyle'), {
+  size: () => popKey ? edSizes[popKey] : null,
+  setSize: z => { for (const k of $('fpopAll').checked ? Object.keys(edSizes) : [popKey]) edSizes[k] = z; showLineFonts(); },
+  color: () => popKey ? edColors[popKey] : '',
+  setColor: c => { for (const k of $('fpopAll').checked ? Object.keys(edColors) : [popKey]) edColors[k] = c; showLineFonts(); },
+  defColor: '#3b2a2a' });
+$('fpopDone').onclick = closeFontPop;
+$('fpopReset').onclick = () => {          // this line's font/size/colour back to default (all lines if "toàn bộ" is ticked)
+  if (!popKey) return;
+  const keys = $('fpopAll').checked ? Object.keys(edFonts) : [popKey];
+  for (const k of keys) { edFonts[k] = ''; edSizes[k] = null; edColors[k] = ''; }
+  showLineFonts(); lineCtl.refresh();
+  $('fpopList').querySelectorAll('.it').forEach(b => b.classList.toggle('on', b.dataset.f === ''));
+  toast(keys.length > 1 ? 'Đã đặt lại kiểu chữ cho toàn bộ lá thư' : 'Đã đặt lại kiểu chữ của dòng này');
+};
+document.addEventListener('pointerdown', e => {
+  if (popKey && !e.target.closest('#fpop') && !e.target.closest('.fbtn')) closeFontPop();
+});
+if (titleCfg.letter && titleCfg.font !== 'Georgia' && !Object.values(msg.fonts).some(Boolean))      // older setting
+  for (const k in msg.fonts) msg.fonts[k] = titleCfg.font;
+applyLetterFonts(msg.fonts);
+$('title').onclick = () => { if (!GIFT_ID) openTypo(); };
+
+/* ---------------- gifts: encryption ---------------- */
+const b64u = {
+  enc: bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+  dec: str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4)); const b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; },
+};
+const toB64 = bytes => { const u = b64u.enc(bytes); return u.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((u.length + 3) % 4); };
+const randId = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(r, x => a[x % a.length]).join(''); };
+async function aesKey(raw, use) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, [use]); }
+async function seal(key, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function open_(key, buf) {
+  const b = new Uint8Array(buf);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12)));
+}
+
+/* ---------------- gifts: viewer ---------------- */
+function giftWait(title, text) {
+  $('gwTitle').textContent = title; $('gwText').textContent = text || '';
+  $('giftWait').classList.toggle('show', !!title);
+}
+// fetchFile(name) -> ArrayBuffer | null (null = not published yet). Swappable for tests.
+let giftFetch = async name => {
+  const r = await fetch(`gifts/${GIFT_ID}/${name}`, { cache: 'no-cache' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.arrayBuffer();
+};
+async function loadGift() {
+  if (!crypto.subtle) return giftWait('Trình duyệt này chưa mở được quà', 'Hãy mở link bằng Chrome, Safari hoặc Edge bản mới.');
+  let key;
+  try { key = await aesKey(b64u.dec(GIFT_KEY), 'decrypt'); } catch { return giftWait('Link chưa đầy đủ', 'Có vẻ link bị cắt mất phần cuối. Hãy nhờ người gửi chia sẻ lại link hoặc mã QR.'); }
+  let metaBuf;
+  try { metaBuf = await giftFetch('m.bin'); } catch { metaBuf = undefined; }
+  if (metaBuf === null || metaBuf === undefined) {
+    giftWait('Món quà đang được gói… 🎀', metaBuf === null
+      ? 'Người gửi vừa tạo món quà này, cần thêm khoảng một phút. Trang sẽ tự mở khi quà sẵn sàng.'
+      : 'Chưa kết nối được. Trang sẽ tự thử lại.');
+    return setTimeout(loadGift, 8000);
+  }
+  let meta;
+  try { meta = JSON.parse(new TextDecoder().decode(await open_(key, metaBuf))); }
+  catch { return giftWait('Không mở được món quà', 'Link không đúng hoặc đã bị chỉnh sửa. Hãy nhờ người gửi chia sẻ lại.'); }
+  giftWait('');
+  titleCfg = { ...TITLE_DEFAULT, ...meta.title }; applyTitle(titleCfg);
+  msg = { ...DEFAULT, ...meta.msg };
+  msg.fonts = { ...DEFAULT.fonts, ...(meta.msg.fonts || {}) }; msg.sizes = { ...DEFAULT.sizes, ...(meta.msg.sizes || {}) };
+  msg.colors = { ...DEFAULT.colors, ...(meta.msg.colors || {}) };
+  applyLetterFonts(msg.fonts); lastLevel = -1;
+  // photos stream in (4 at a time) and are added in their original order
+  const list = meta.photos || [], jobs = new Array(list.length);
+  let next = 0;
+  const worker = async () => { while (next < list.length) { const i = next++; jobs[i] = (async () => {
+    for (let tries = 0; tries < 4; tries++) {
+      try { const b = await giftFetch(`p${i}.bin`); if (b) return URL.createObjectURL(new Blob([await open_(key, b)], { type: 'image/jpeg' })); } catch {}
+      await new Promise(r => setTimeout(r, 1500 * (tries + 1)));
+    }
+    return null; })(); await jobs[i]; } };
+  const pool = [worker(), worker(), worker(), worker()];
+  for (let i = 0; i < list.length; i++) {
+    while (!jobs[i]) await new Promise(r => setTimeout(r, 50));
+    const url = await jobs[i];
+    if (url) addPhotoObj({ id: 'g' + i, data: url, cfg: list[i].cfg });
+  }
+  await Promise.all(pool);
+}
+
+/* ---------------- gifts: saving into the project folder ---------------- */
+const SITE_KEY = 'noel-site', SENT_KEY = 'noel-sent';
+let siteMem = '';
+const siteLoad = () => { try { return localStorage.getItem(SITE_KEY) || siteMem; } catch { return siteMem; } };
+// ---- minimal ZIP writer (no compression) for browsers that cannot write folders ----
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {                      // files: [{path, bytes}]
+  const enc = new TextEncoder(), chunks = [], central = []; let offset = 0;
+  const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  for (const f of files) {
+    const name = enc.encode(f.path), crc = crc32(f.bytes), size = f.bytes.length;
+    const head = new Uint8Array([0x50, 0x4b, 3, 4, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), 0, 0]);
+    chunks.push(head, name, f.bytes);
+    central.push(new Uint8Array([0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(offset)]), name);
+    offset += head.length + name.length + size;
+  }
+  const cdSize = central.reduce((a, c) => a + c.length, 0);
+  const end = new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), 0, 0]);
+  return new Blob([...chunks, ...central, end], { type: 'application/zip' });
+}
+// ---- write the gift files into the Noel folder the user points at (Chrome / Edge) ----
+async function writeToFolder(dir, files) {
+  try { await dir.getFileHandle('index.html'); } catch { const e = new Error('wrong folder'); e.code = 'WRONG'; throw e; }
+  for (const f of files) {
+    let d = dir; const parts = f.path.split('/');
+    for (const part of parts.slice(0, -1)) d = await d.getDirectoryHandle(part, { create: true });
+    const w = await (await d.getFileHandle(parts.at(-1), { create: true })).createWritable();
+    await w.write(f.bytes); await w.close();
+  }
+}
+// returns { mode: 'folder' | 'zip', zipName }
+async function saveGiftFiles(files, id, onStep) {
+  if (window.showDirectoryPicker) {
+    let dir;
+    try { dir = await window.showDirectoryPicker({ id: 'noel-folder', mode: 'readwrite' }); }
+    catch (e) { if (e.name === 'AbortError') { const x = new Error('cancel'); x.code = 'CANCEL'; throw x; } dir = null; }
+    if (dir) { onStep('Đang ghi file vào thư mục…'); await writeToFolder(dir, files); return { mode: 'folder' }; }
+  }
+  onStep('Đang tạo file ZIP…');
+  const a = document.createElement('a'), name = `qua-noel-${id}.zip`;
+  a.href = URL.createObjectURL(makeZip(files)); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  return { mode: 'zip', zipName: name };
+}
+// the snapshot = exactly what is saved right now
+async function buildGift() {
+  const raw = crypto.getRandomValues(new Uint8Array(32)), key = await aesKey(raw, 'encrypt'), id = randId(10);
+  const meta = { v: 1, at: Date.now(), title: titleCfg,
+    msg: { name: msg.name, teaser: msg.teaser, title: msg.title, body: msg.body, sign: msg.sign, fonts: msg.fonts, sizes: msg.sizes, colors: msg.colors },
+    photos: photos.map(ph => ({ cfg: ph.cfg })) };
+  const files = [{ path: `gifts/${id}/m.bin`, bytes: await seal(key, new TextEncoder().encode(JSON.stringify(meta))) }];
+  for (let i = 0; i < photos.length; i++) {
+    const bytes = new Uint8Array(await (await fetch(photos[i].data)).arrayBuffer());
+    files.push({ path: `gifts/${id}/p${i}.bin`, bytes: await seal(key, bytes) });
+  }
+  return { id, key: b64u.enc(raw), files };
+}
+
+/* ---------------- send dialog ---------------- */
+let qrLib = null;
+const loadQr = () => qrLib || (qrLib = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'lib/qrcode.js';
+  sc.onload = () => res(window.qrcode); sc.onerror = rej; document.head.appendChild(sc); }));
+function sdShow(which) { for (const k of ['sdSetup', 'sdReady', 'sdDone']) $(k).classList.toggle('hidden', k !== which); }
+function openSend() {
+  const site = siteLoad();
+  $('send').classList.add('show');
+  if (!site) return openSetup();
+  const n = photos.length;
+  $('sdSummary').textContent = `Món quà gồm: chữ tiêu đề, lá thư và ${n} ảnh` + (n ? ` (${Math.ceil(photos.reduce((a, p) => a + (p.data.length*.75), 0)/1e5)/10} MB).` : '.');
+  $('sdProg').classList.add('hidden'); $('sdStep').textContent = ''; $('sdGo').disabled = false;
+  renderHistory(); sdShow('sdReady');
+}
+function openSetup() { $('ghBase').value = siteLoad(); sdShow('sdSetup'); setTimeout(() => $('ghBase').focus(), 50); }
+$('ghSave').onclick = () => {
+  let base = $('ghBase').value.trim();
+  if (!base) { shake($('ghBase')); return toast('Hãy dán địa chỉ trang web của bạn', true); }
+  if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(base)) { shake($('ghBase')); return toast('Địa chỉ phải bắt đầu bằng https:// , ví dụ https://tentaikhoan.github.io/noel/', true); }
+  base = base.split('#')[0].split('?')[0].replace(/index\.html$/i, ''); if (!base.endsWith('/')) base += '/';
+  siteMem = base; try { localStorage.setItem(SITE_KEY, base); } catch {}
+  toast('Đã lưu địa chỉ trang ✓'); openSend();
+};
+$('ghCancel').onclick = () => siteLoad() ? openSend() : closeAll();
+$('ghEdit').onclick = openSetup;
+$('sdCancel').onclick = closeAll;
+$('sdGo').onclick = async () => {
+  const base = siteLoad(); if (!base) return openSetup();
+  if (!crypto.subtle) return toast('Trình duyệt này không hỗ trợ mã hoá – hãy mở trang bằng Chrome hoặc Edge', true);
+  $('sdGo').disabled = true; $('sdProg').classList.remove('hidden');
+  const bar = $('sdProg').firstElementChild, step = t => { $('sdStep').textContent = t; };
+  try {
+    step('Đang mã hoá nội dung…'); bar.style.width = '10%';
+    const gift = await buildGift(); bar.style.width = '60%';
+    const res = await saveGiftFiles(gift.files, gift.id, step);
+    bar.style.width = '100%';
+    const link = `${base}?g=${gift.id}#${gift.key}`;
+    const hist = JSON.parse(localStorage.getItem(SENT_KEY) || '[]');
+    hist.unshift({ id: gift.id, link, at: Date.now(), n: photos.length });
+    try { localStorage.setItem(SENT_KEY, JSON.stringify(hist.slice(0, 20))); } catch {}
+    showDone(link, gift.id, { base }, res);
+  } catch (e) {
+    step(''); $('sdProg').classList.add('hidden'); $('sdGo').disabled = false;
+    if (e.code === 'CANCEL') return toast('Đã huỷ – chưa tạo quà');
+    if (e.code === 'WRONG') return toast('Hãy chọn đúng thư mục Noel (thư mục có file index.html)', true);
+    toast('Không ghi được file: ' + (e.message || 'lỗi không rõ'), true);
+  }
+};
+let pollTimer = 0;
+async function showDone(link, id, cfg, res) {
+  sdShow('sdDone');
+  $('sdLink').value = link; $('sdOpen').href = link;
+  $('sdWhere').textContent = !res ? `Quà nằm trong thư mục gifts/${id}/ — nếu chưa đẩy lên GitHub, hãy đẩy thư mục rồi mới gửi link.`
+    : res.mode === 'folder' ? `✓ Đã ghi vào thư mục gifts/${id}/ — giờ hãy đẩy thư mục Noel lên GitHub.`
+    : `✓ Đã tải ${res.zipName}. Giải nén vào thư mục Noel (cạnh index.html) rồi đẩy thư mục lên GitHub.`;
+  const st = $('sdStatus'); st.className = 'status'; st.textContent = '⏳ Chờ bạn đẩy thư mục lên GitHub…';
+  try { drawQr(await loadQr(), link); } catch { toast('Không tạo được mã QR', true); }
+  clearTimeout(pollTimer);
+  const started = Date.now();
+  const poll = async () => {                      // Pages needs ~1 min before the new files are served
+    try {
+      const r = await fetch(`${cfg.base}gifts/${id}/m.bin?t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+      if (r.ok) { st.className = 'status ok'; st.textContent = '✓ Đã sẵn sàng – người nhận mở được ngay'; return; }
+    } catch {}
+    if (Date.now() - started > 30*60e3) { st.className = 'status'; st.textContent = 'Chưa thấy quà trên GitHub – hãy đẩy thư mục rồi đợi khoảng 1 phút'; return; }
+    pollTimer = setTimeout(poll, 6000);
+  };
+  pollTimer = setTimeout(poll, 8000);
+}
+function drawQr(lib, link) {
+  const qr = lib(0, 'M'); qr.addData(link); qr.make();
+  const n = qr.getModuleCount(), cell = Math.max(6, Math.floor(520 / (n + 8))), quiet = cell*4, size = n*cell + quiet*2;
+  const W = size + 80, H = size + 190, c = $('sdQr'), g = c.getContext('2d');
+  c.width = W; c.height = H;
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#8a1c2b'); bg.addColorStop(1, '#4a0a14');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#fff'; const x0 = 40, y0 = 110; g.beginPath(); g.roundRect ? g.roundRect(x0, y0, size, size, 18) : g.rect(x0, y0, size, size); g.fill();
+  g.fillStyle = '#2a0a10';
+  for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) if (qr.isDark(r, q)) g.fillRect(x0 + quiet + q*cell, y0 + quiet + r*cell, cell, cell);
+  g.textAlign = 'center'; g.fillStyle = '#f3d38a';
+  g.font = '600 44px Georgia, serif'; g.fillText('Merry Christmas', W/2, 72);
+  g.fillStyle = '#f6efe2'; g.font = '500 26px "Plus Jakarta Sans", sans-serif'; g.fillText('🎁 Quét mã để mở món quà', W/2, y0 + size + 50);
+}
+$('sdCopy').onclick = async () => {
+  const v = $('sdLink').value;
+  try { await navigator.clipboard.writeText(v); } catch { $('sdLink').select(); document.execCommand('copy'); }
+  $('sdCopy').textContent = 'Đã chép ✓';
+  toast('Đã sao chép link – bạn có thể dán gửi cho người nhận 🎁');
+  // done: close the dialog and go back to the editor
+  setTimeout(() => { clearTimeout(pollTimer); closeAll(); $('sdCopy').textContent = 'Sao chép'; }, 900);
+};
+$('sdDoneBtn').onclick = () => { clearTimeout(pollTimer); closeAll(); };
+$('sdQrDl').onclick = () => $('sdQr').toBlob(b => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'qua-noel-ma-qr.png';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}, 'image/png');
+function renderHistory() {
+  let h = []; try { h = JSON.parse(localStorage.getItem(SENT_KEY) || '[]'); } catch {}
+  $('sdHist').classList.toggle('hidden', !h.length);
+  $('sdHist').innerHTML = '<div style="font-weight:600;color:#8a3a42">Đã gửi trước đây</div>' + h.slice(0, 5).map((x, i) =>
+    `<div><span>${new Date(x.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })} · ${x.n} ảnh</span><button data-i="${i}">Xem link &amp; QR</button></div>`).join('');
+}
+$('sdHist').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return;
+  const h = JSON.parse(localStorage.getItem(SENT_KEY) || '[]')[+b.dataset.i], base = siteLoad(); if (h && base) showDone(h.link, h.id, { base }); };
+$('sendBtn').onclick = () => { if (!GIFT_ID) openSend(); };
+if (GIFT_ID) loadGift();
+
+/* ---------------- a11y & input hygiene ---------------- */
+// no red spell-check squiggles under Vietnamese text, no autofill pop-ups over the letter
+document.querySelectorAll('input[type=text], input:not([type]), textarea').forEach(el => {
+  el.spellcheck = false; el.autocomplete = 'off'; el.setAttribute('autocorrect', 'off');
+});
+// icon-only buttons get a spoken name
+document.querySelectorAll('[data-tip]').forEach(b => b.setAttribute('aria-label', b.dataset.tip));
+document.querySelectorAll('.x, #fbClose').forEach(b => b.setAttribute('aria-label', 'Đóng'));
+$('fbPrev').setAttribute('aria-label', 'Ảnh trước'); $('fbNext').setAttribute('aria-label', 'Ảnh sau');
+$('toast').setAttribute('role', 'status'); $('toast').setAttribute('aria-live', 'polite');
+
+window.noelDebug = { gift: { buildGift, loadGift, setFetch: f => { giftFetch = f; }, saveGiftFiles, makeZip, b64u, showDone }, hits: () => hits, heart: () => heartHit, perf: () => ({ gl: glOK, workMs: +workAvg.toFixed(2), frameMs: +frameAvg.toFixed(1), dpr: DPR, n: U.N }) };
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
