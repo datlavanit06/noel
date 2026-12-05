@@ -247,7 +247,9 @@
   .form .bad { border-color:#d23a4f; box-shadow:0 0 0 2px rgba(210,58,79,.2); }
 
   /* ================= read-only gift view ================= */
-  html.viewer #panel, html.viewer #fbEdit, html.viewer #fbDel, html.viewer #toEdit, html.viewer .fbtn { display:none !important; }
+  /* viewers keep zoom (＋ －) and auto-spin; every editing control is hidden */
+  html.viewer #addPhoto, html.viewer #editMsg, html.viewer #editTitle, html.viewer #sendBtn,
+  html.viewer #fbEdit, html.viewer #fbDel, html.viewer #toEdit, html.viewer .fbtn { display:none !important; }
   html.viewer #title { cursor:default; }
   #giftWait { position:fixed; inset:0; z-index:65; display:none; place-items:center; text-align:center; padding:24px;
     background:radial-gradient(ellipse at center, rgba(40,12,16,.92), rgba(3,4,7,.96)); color:#f6efe2; }
