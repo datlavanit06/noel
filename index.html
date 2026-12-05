@@ -376,7 +376,7 @@
     <div id="sdReady" class="hidden">
       <h3>Gửi món quà 🎁</h3>
       <div class="sub" id="sdSummary"></div>
-      <div class="sub" style="margin-bottom:0">Quà được lưu thành file (đã mã hoá) trong thư mục <b>gifts</b> cạnh <b>index.html</b>. Sau đó bạn đẩy cả thư mục lên GitHub như bình thường. Người nhận chỉ <b>xem</b> được nội dung đã lưu ngay lúc này, không có nút chỉnh sửa.</div>
+      <div class="sub" style="margin-bottom:0">Quà được lưu thành file (đã mã hoá) trong thư mục <b>gifts</b> cạnh <b>index.html</b>. Sau đó bạn bấm đúp file <b>day-len-github.bat</b> để đưa lên GitHub. Người nhận chỉ <b>xem</b> được nội dung đã lưu ngay lúc này, không có nút chỉnh sửa.</div>
       <div class="prog hidden" id="sdProg"><i></i></div>
       <div class="note" id="sdStep"></div>
       <div class="actions"><button class="btn reset" id="ghEdit">⚙ Địa chỉ trang</button><button class="btn ghost" id="sdCancel">Huỷ</button><button class="btn" id="sdGo">Tạo link &amp; mã QR</button></div>
@@ -385,14 +385,14 @@
 
     <div id="sdDone" class="hidden">
       <h3>Món quà đã sẵn sàng để gửi</h3>
-      <span class="status" id="sdStatus">⏳ Chờ bạn đẩy thư mục lên GitHub…</span>
+      <span class="status" id="sdStatus">⏳ Chờ bạn bấm đúp day-len-github.bat…</span>
       <label class="f">Link</label>
       <div class="linkrow"><input type="text" id="sdLink" readonly><button class="btn small" id="sdCopy">Sao chép</button></div>
       <div class="note" id="sdWhere" style="margin:10px 0 0"></div>
       <div class="qrbox"><canvas id="sdQr"></canvas></div>
       <div class="actions"><a class="btn ghost small" id="sdOpen" target="_blank" rel="noopener" style="text-decoration:none">Mở thử</a>
         <button class="btn small" id="sdQrDl" style="margin-left:auto">⬇ Tải mã QR</button><button class="btn ghost small" id="sdDoneBtn">Xong</button></div>
-      <div class="note"><b>Bước tiếp theo:</b> đẩy thư mục lên GitHub; khoảng 1 phút sau link mở được. Bấm <b>Sao chép</b> hoặc <b>Xong</b> để quay lại chỉnh sửa. Nội dung được mã hoá, chìa khoá chỉ nằm trong link.</div>
+      <div class="note"><b>Bước tiếp theo:</b> bấm đúp file <b>day-len-github.bat</b> trong thư mục Noel; khoảng 1 phút sau link mở được. Bấm <b>Sao chép</b> hoặc <b>Xong</b> để quay lại chỉnh sửa. Nội dung được mã hoá, chìa khoá chỉ nằm trong link.</div>
     </div>
   </div>
 </div>
@@ -2122,10 +2122,10 @@ let pollTimer = 0;
 async function showDone(link, id, cfg, res) {
   sdShow('sdDone');
   $('sdLink').value = link; $('sdOpen').href = link;
-  $('sdWhere').textContent = !res ? `Quà nằm trong thư mục gifts/${id}/ — nếu chưa đẩy lên GitHub, hãy đẩy thư mục rồi mới gửi link.`
-    : res.mode === 'folder' ? `✓ Đã ghi vào thư mục gifts/${id}/ — giờ hãy đẩy thư mục Noel lên GitHub.`
-    : `✓ Đã tải ${res.zipName}. Giải nén vào thư mục Noel (cạnh index.html) rồi đẩy thư mục lên GitHub.`;
-  const st = $('sdStatus'); st.className = 'status'; st.textContent = '⏳ Chờ bạn đẩy thư mục lên GitHub…';
+  $('sdWhere').textContent = !res ? `Quà nằm trong thư mục gifts/${id}/ — nếu chưa đưa lên GitHub, hãy bấm đúp day-len-github.bat rồi mới gửi link.`
+    : res.mode === 'folder' ? `✓ Đã ghi vào thư mục gifts/${id}/ — giờ hãy bấm đúp file day-len-github.bat trong thư mục Noel.`
+    : `✓ Đã tải ${res.zipName}. Giải nén vào thư mục Noel (cạnh index.html), rồi bấm đúp file day-len-github.bat.`;
+  const st = $('sdStatus'); st.className = 'status'; st.textContent = '⏳ Chờ bạn bấm đúp day-len-github.bat…';
   try { drawQr(await loadQr(), link); } catch { toast('Không tạo được mã QR', true); }
   clearTimeout(pollTimer);
   const started = Date.now();
@@ -2134,7 +2134,7 @@ async function showDone(link, id, cfg, res) {
       const r = await fetch(`${cfg.base}gifts/${id}/m.bin?t=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
       if (r.ok) { st.className = 'status ok'; st.textContent = '✓ Đã sẵn sàng – người nhận mở được ngay'; return; }
     } catch {}
-    if (Date.now() - started > 30*60e3) { st.className = 'status'; st.textContent = 'Chưa thấy quà trên GitHub – hãy đẩy thư mục rồi đợi khoảng 1 phút'; return; }
+    if (Date.now() - started > 30*60e3) { st.className = 'status'; st.textContent = 'Chưa thấy quà trên GitHub – hãy bấm đúp day-len-github.bat rồi đợi khoảng 1 phút'; return; }
     pollTimer = setTimeout(poll, 6000);
   };
   pollTimer = setTimeout(poll, 8000);

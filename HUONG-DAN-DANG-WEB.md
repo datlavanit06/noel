@@ -17,11 +17,14 @@ Không cần token, không cần đăng nhập GitHub trong trang.
 
 1. Mở `E:\Noel\index.html` bằng **Chrome hoặc Edge**, chỉnh sửa (ảnh, thư, chữ…) như bình thường.
 2. Bấm 🎁:
-   - Lần đầu: dán **địa chỉ trang** ở bước 1.5 → **Lưu**.
-   - Bấm **Tạo link & mã QR** → chọn thư mục **Noel** (thư mục có `index.html`) → trang ghi quà (đã mã hoá) vào thư mục `gifts/…`.
-   - Trình duyệt không cho ghi thư mục (ví dụ Firefox, Safari) sẽ tải về một file **ZIP** — hãy giải nén vào thư mục Noel, cạnh `index.html`.
-3. Hiện **link + mã QR**: bấm **Sao chép** (hộp tự đóng, quay lại chỉnh sửa) hoặc **⬇ Tải mã QR**.
-4. **Đẩy thư mục Noel lên GitHub** (thêm thư mục `gifts` mới). Khoảng 1 phút sau link mở được. Ai mở sớm hơn sẽ thấy "Món quà đang được gói" và trang tự mở khi xong.
+   - Lần đầu: dán **địa chỉ trang** (`https://datlavanit06.github.io/noel/`) → **Lưu**.
+   - Bấm **Tạo link & mã QR** → chọn thư mục **Noel** (thư mục có `index.html`) → bấm **Edit files** khi Chrome hỏi. Trang ghi quà (đã mã hoá) vào `gifts/…`.
+   - Trình duyệt không cho ghi thư mục (Firefox, Safari) sẽ tải về file **ZIP** — giải nén vào thư mục Noel, cạnh `index.html`.
+3. Hiện **link + mã QR**: bấm **Sao chép** (hộp tự đóng) hoặc **⬇ Tải mã QR**.
+4. **Bấm đúp file `day-len-github.bat`** trong thư mục Noel. Cửa sổ đen hiện vài giây, đưa quà lên GitHub rồi báo **XONG**.
+5. **Đợi khoảng 1 phút** rồi gửi link / QR cho người nhận. Ai mở sớm hơn sẽ thấy "Món quà đang được gói" và trang tự mở khi xong.
+
+> `day-len-github.bat` đưa lên **mọi thay đổi** trong thư mục Noel (quà mới, và cả `index.html` nếu bạn có sửa). Nó dùng đăng nhập GitHub đã có sẵn trên máy, không cần token.
 
 ## Lưu ý
 
